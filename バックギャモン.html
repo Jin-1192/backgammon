@@ -1,0 +1,2192 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>バックギャモン - BACKGAMMON</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=M+PLUS+Rounded+1c:wght@500;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --felt-dark: #092c1c;
+      --felt-mid: #124a31;
+      --felt-light: #1b6543;
+      --wood-dark: #251208;
+      --wood-mid: #4e2a14;
+      --wood-light: #824d26;
+      --gold: #d4af37;
+      --gold-light: #f9e79f;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      min-height: 100%;
+      font-family: 'M PLUS Rounded 1c', sans-serif;
+      color: #f8f5ee;
+      overflow-x: hidden;
+      background: linear-gradient(-45deg, #071324, #092c1e, #0e3f2b, #0a1b2e);
+      background-size: 320% 320%;
+      animation: bgShift 18s ease infinite;
+    }
+
+    @keyframes bgShift {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+
+    .font-cinzel {
+      font-family: 'Cinzel', serif;
+    }
+
+    /* 背景ビネット＆ゴールド光彩 */
+    .bg-vignette {
+      background: radial-gradient(
+        ellipse at 50% 42%,
+        rgba(212, 175, 55, 0.14) 0%,
+        rgba(10, 46, 32, 0.35) 48%,
+        rgba(3, 10, 18, 0.88) 100%
+      );
+    }
+
+    /* 2層のシルクウェーブアニメーション */
+    @keyframes silkDriftA {
+      0%, 100% { transform: translateX(-2%) translateY(0) scaleY(1); }
+      50% { transform: translateX(3%) translateY(-10px) scaleY(1.06); }
+    }
+    @keyframes silkDriftB {
+      0%, 100% { transform: translateX(2%) translateY(0) scaleY(1); }
+      50% { transform: translateX(-3%) translateY(10px) scaleY(1.08); }
+    }
+    .torne-ribbon-a { animation: silkDriftA 13s ease-in-out infinite; }
+    .torne-ribbon-b { animation: silkDriftB 17s ease-in-out infinite; }
+
+    /* 浮遊するダイス＆チェッカー装飾 */
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0) rotate(0deg); }
+      50% { transform: translateY(-14px) rotate(6deg); }
+    }
+    .float-a { animation: floatSlow 9s ease-in-out infinite; }
+    .float-b { animation: floatSlow 12s ease-in-out infinite reverse; }
+
+    @keyframes dustFloat {
+      0%, 100% { transform: translateY(0) scale(1); opacity: 0.25; }
+      50% { transform: translateY(-18px) scale(1.35); opacity: 0.82; }
+    }
+    .gold-dust {
+      position: absolute;
+      border-radius: 50%;
+      background: radial-gradient(circle, #fff8d6 0%, #f6e27a 45%, transparent 100%);
+      box-shadow: 0 0 8px rgba(246, 226, 122, 0.65);
+      animation: dustFloat 7s ease-in-out infinite;
+    }
+
+    /* 重厚マホガニー木目フレーム＋24Kゴールド二重ベゼル */
+    .wood-frame {
+      background:
+        repeating-linear-gradient(
+          92deg,
+          rgba(255, 224, 182, 0.04) 0px,
+          rgba(255, 224, 182, 0.04) 2px,
+          transparent 2px,
+          transparent 9px
+        ),
+        linear-gradient(148deg, #7f4922 0%, #4b2711 45%, #261208 100%);
+      border: 3px solid #c49746;
+      outline: 1.5px solid rgba(249, 231, 159, 0.45);
+      outline-offset: -7px;
+      box-shadow:
+        0 24px 56px rgba(0, 0, 0, 0.72),
+        0 0 0 2px #1c0d06,
+        inset 0 2px 5px rgba(255, 236, 198, 0.28),
+        inset 0 -5px 12px rgba(0, 0, 0, 0.65);
+    }
+
+    .wood-panel {
+      background:
+        repeating-linear-gradient(
+          91deg,
+          rgba(255, 226, 180, 0.045) 0px,
+          rgba(255, 226, 180, 0.045) 2px,
+          transparent 2px,
+          transparent 10px
+        ),
+        linear-gradient(155deg, #6e3d1c 0%, #3d200d 48%, #1e0e06 100%);
+      border: 3px solid #c99a4e;
+      outline: 1.5px solid rgba(249, 231, 159, 0.58);
+      outline-offset: -8px;
+      box-shadow:
+        0 30px 72px rgba(0, 0, 0, 0.82),
+        0 0 0 2px #140904,
+        0 0 42px rgba(212, 175, 55, 0.16),
+        inset 0 2px 6px rgba(255, 240, 200, 0.36),
+        inset 0 -6px 16px rgba(0, 0, 0, 0.72);
+    }
+
+    /* 深緑ベルベットフェルトマット */
+    .felt-table {
+      background:
+        radial-gradient(circle at 50% 28%, rgba(255, 245, 210, 0.09) 0%, transparent 62%),
+        repeating-radial-gradient(circle at 20% 30%, rgba(0, 0, 0, 0.055) 0 1px, transparent 1px 4px),
+        linear-gradient(180deg, var(--felt-mid) 0%, var(--felt-dark) 100%);
+      box-shadow:
+        inset 0 0 36px rgba(0, 0, 0, 0.65),
+        inset 0 1px 0 rgba(249, 231, 159, 0.28);
+    }
+
+    /* 立体ボタン */
+    .btn-classic {
+      transition: transform 0.12s ease, box-shadow 0.15s ease, filter 0.15s ease;
+    }
+    .btn-classic:hover:not(:disabled) {
+      filter: brightness(1.08);
+      transform: translateY(-1px);
+    }
+    .btn-classic:active:not(:disabled) {
+      transform: translateY(1px) scale(0.98);
+    }
+    .btn-classic:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      filter: grayscale(0.4);
+    }
+
+    /* 立体サイコロ */
+    .die-face {
+      width: 44px;
+      height: 44px;
+      border-radius: 10px;
+      background: linear-gradient(145deg, #fffdf9 0%, #e4d9c4 100%);
+      border: 1.5px solid #c5b699;
+      box-shadow:
+        0 5px 12px rgba(0, 0, 0, 0.48),
+        inset 0 2px 3px rgba(255, 255, 255, 0.92);
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(3, 1fr);
+      padding: 6px;
+      gap: 2px;
+      transition: transform 0.2s ease, opacity 0.2s ease;
+    }
+    .die-face.die-dark {
+      background: linear-gradient(145deg, #982128 0%, #4e0f13 100%);
+      border-color: #cb5a60;
+      box-shadow:
+        0 5px 12px rgba(0, 0, 0, 0.55),
+        inset 0 2px 3px rgba(255, 195, 195, 0.28);
+    }
+    .die-pip {
+      width: 8px;
+      height: 8px;
+      border-radius: 9999px;
+      background: #231309;
+      place-self: center;
+      box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.22);
+    }
+    .die-face.die-dark .die-pip {
+      background: #fff6e5;
+      box-shadow: inset 0 -1px 1px rgba(0, 0, 0, 0.35);
+    }
+    .die-used {
+      opacity: 0.32;
+      transform: scale(0.9);
+      filter: grayscale(0.5);
+    }
+
+    @keyframes diceRollAnim {
+      0% { transform: rotate(0deg) scale(0.86); }
+      25% { transform: rotate(-18deg) scale(1.08); }
+      50% { transform: rotate(18deg) scale(1.04); }
+      75% { transform: rotate(-10deg) scale(1.02); }
+      100% { transform: rotate(0deg) scale(1); }
+    }
+    .rolling {
+      animation: diceRollAnim 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% { opacity: 0.72; }
+      50% { opacity: 1; }
+    }
+    .legal-glow {
+      animation: pulseGlow 1.15s ease-in-out infinite;
+    }
+
+    .point-hitbox {
+      cursor: pointer;
+    }
+
+    #toast-msg {
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center p-2 sm:p-4">
+
+  <!-- ===================== 背景レイヤー（シルクウェーブ＆ゴールドダスト＆浮遊SVG） ===================== -->
+  <div class="pointer-events-none fixed inset-0 overflow-hidden z-0">
+    <div class="bg-vignette absolute inset-0"></div>
+
+    <!-- 2層のシルクウェーブSVG -->
+    <svg class="torne-ribbon-a absolute -left-[12%] top-[14%] w-[124%] h-[44vh] opacity-45" viewBox="0 0 1440 320" preserveAspectRatio="none">
+      <defs>
+        <linearGradient id="silkG1" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.02" />
+          <stop offset="35%" stop-color="#f9e79f" stop-opacity="0.26" />
+          <stop offset="68%" stop-color="#34d399" stop-opacity="0.22" />
+          <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.02" />
+        </linearGradient>
+      </defs>
+      <path fill="url(#silkG1)" d="M0,150 C340,60 560,255 880,150 C1140,65 1300,190 1440,120 L1440,210 C1250,265 1080,145 840,215 C520,305 280,120 0,210 Z"></path>
+    </svg>
+    <svg class="torne-ribbon-b absolute -left-[12%] bottom-[8%] w-[124%] h-[40vh] opacity-40" viewBox="0 0 1440 320" preserveAspectRatio="none">
+      <defs>
+        <linearGradient id="silkG2" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="#d4af37" stop-opacity="0.02" />
+          <stop offset="44%" stop-color="#10b981" stop-opacity="0.24" />
+          <stop offset="78%" stop-color="#fde68a" stop-opacity="0.20" />
+          <stop offset="100%" stop-color="#d4af37" stop-opacity="0.02" />
+        </linearGradient>
+      </defs>
+      <path fill="url(#silkG2)" d="M0,180 C300,260 600,90 920,175 C1180,245 1320,120 1440,165 L1440,250 C1260,295 1060,185 820,245 C490,320 260,190 0,250 Z"></path>
+    </svg>
+
+    <!-- ゴールドダスト粒子 -->
+    <span class="gold-dust w-1.5 h-1.5 top-[18%] left-[22%]" style="animation-delay:0s;"></span>
+    <span class="gold-dust w-2 h-2 top-[28%] right-[19%]" style="animation-delay:1.4s;"></span>
+    <span class="gold-dust w-1.5 h-1.5 bottom-[24%] left-[18%]" style="animation-delay:2.6s;"></span>
+    <span class="gold-dust w-2 h-2 bottom-[30%] right-[24%]" style="animation-delay:3.8s;"></span>
+    <span class="gold-dust w-1 h-1 top-[52%] left-[12%]" style="animation-delay:4.9s;"></span>
+    <span class="gold-dust w-1.5 h-1.5 top-[46%] right-[11%]" style="animation-delay:2.1s;"></span>
+
+    <!-- 浮遊する立体ダイス＆チェッカー装飾SVG -->
+    <svg class="float-a absolute top-[8%] left-[4%] w-16 h-16 opacity-30 drop-shadow-lg" viewBox="0 0 64 64">
+      <circle cx="32" cy="32" r="26" fill="#f7efe0" stroke="#d4af37" stroke-width="3" />
+      <circle cx="32" cy="32" r="18" fill="none" stroke="#c8b99c" stroke-width="2" />
+    </svg>
+    <svg class="float-b absolute bottom-[12%] left-[6%] w-14 h-14 opacity-30 drop-shadow-lg" viewBox="0 0 64 64">
+      <rect x="8" y="8" width="48" height="48" rx="12" fill="#fffdf8" stroke="#d4af37" stroke-width="2.5" />
+      <circle cx="22" cy="22" r="4.5" fill="#2a1509" />
+      <circle cx="42" cy="42" r="4.5" fill="#2a1509" />
+      <circle cx="32" cy="32" r="4.5" fill="#2a1509" />
+    </svg>
+    <svg class="float-a absolute top-[46%] left-[2%] w-12 h-12 opacity-25 drop-shadow-lg hidden sm:block" viewBox="0 0 64 64">
+      <circle cx="32" cy="32" r="24" fill="#241b17" stroke="#f6e27a" stroke-width="2.5" />
+      <circle cx="32" cy="32" r="15" fill="none" stroke="#85684c" stroke-width="1.8" />
+    </svg>
+    <svg class="float-b absolute top-[12%] right-[5%] w-16 h-16 opacity-30 drop-shadow-lg" viewBox="0 0 64 64">
+      <circle cx="32" cy="32" r="26" fill="#8f1e24" stroke="#f6e27a" stroke-width="3" />
+      <circle cx="32" cy="32" r="18" fill="none" stroke="#f29ca0" stroke-width="2" />
+    </svg>
+    <svg class="float-a absolute bottom-[14%] right-[7%] w-14 h-14 opacity-30 drop-shadow-lg" viewBox="0 0 64 64">
+      <rect x="8" y="8" width="48" height="48" rx="12" fill="#7a1b20" stroke="#f6e27a" stroke-width="2.5" />
+      <circle cx="22" cy="22" r="4.5" fill="#fff7e6" />
+      <circle cx="42" cy="22" r="4.5" fill="#fff7e6" />
+      <circle cx="22" cy="42" r="4.5" fill="#fff7e6" />
+      <circle cx="42" cy="42" r="4.5" fill="#fff7e6" />
+    </svg>
+    <svg class="float-b absolute top-[50%] right-[3%] w-12 h-12 opacity-25 drop-shadow-lg hidden sm:block" viewBox="0 0 64 64">
+      <circle cx="32" cy="32" r="24" fill="#f6efe1" stroke="#d4af37" stroke-width="2.5" />
+      <circle cx="32" cy="32" r="15" fill="none" stroke="#b9a88c" stroke-width="1.8" />
+    </svg>
+  </div>
+
+  <!-- ===================== ホーム画面 ===================== -->
+  <main id="home-screen" class="relative z-10 w-full max-w-2xl">
+    <div class="wood-panel rounded-3xl p-3 sm:p-5">
+      <div class="felt-table rounded-2xl p-5 sm:p-8 flex flex-col items-center text-center border border-[#d4af37]/45">
+        <div class="inline-flex items-center gap-2 px-4 py-1 rounded-full bg-black/40 border border-[#d4af37]/70 text-[#f9e79f] text-[11px] font-extrabold tracking-widest mb-3 shadow">
+          <span>✦ ROYAL BOARD GAME CLASSIC ✦</span>
+        </div>
+
+        <!-- ミニ・バックギャモン盤面エンブレムSVG -->
+        <div class="mb-3 drop-shadow-[0_10px_22px_rgba(0,0,0,0.65)]">
+          <svg width="168" height="74" viewBox="0 0 168 74" class="mx-auto">
+            <rect x="24" y="10" width="120" height="54" rx="8" fill="#113d29" stroke="#d4af37" stroke-width="3" />
+            <rect x="81" y="12" width="6" height="50" fill="#4b2711" />
+            <polygon points="30,12 42,12 36,34" fill="#e7d5b8" opacity="0.88" />
+            <polygon points="42,12 54,12 48,34" fill="#7c2026" opacity="0.88" />
+            <polygon points="54,12 66,12 60,34" fill="#e7d5b8" opacity="0.88" />
+            <polygon points="66,12 78,12 72,34" fill="#7c2026" opacity="0.88" />
+            <polygon points="90,12 102,12 96,34" fill="#e7d5b8" opacity="0.88" />
+            <polygon points="102,12 114,12 108,34" fill="#7c2026" opacity="0.88" />
+            <polygon points="114,12 126,12 120,34" fill="#e7d5b8" opacity="0.88" />
+            <polygon points="126,12 138,12 132,34" fill="#7c2026" opacity="0.88" />
+            <polygon points="30,62 42,62 36,40" fill="#7c2026" opacity="0.88" />
+            <polygon points="42,62 54,62 48,40" fill="#e7d5b8" opacity="0.88" />
+            <polygon points="54,62 66,62 60,40" fill="#7c2026" opacity="0.88" />
+            <polygon points="66,62 78,62 72,40" fill="#e7d5b8" opacity="0.88" />
+            <polygon points="90,62 102,62 96,40" fill="#7c2026" opacity="0.88" />
+            <polygon points="102,62 114,62 108,40" fill="#e7d5b8" opacity="0.88" />
+            <polygon points="114,62 126,62 120,40" fill="#7c2026" opacity="0.88" />
+            <polygon points="126,62 138,62 132,40" fill="#e7d5b8" opacity="0.88" />
+            <g transform="rotate(-18 20 40)">
+              <rect x="6" y="24" width="28" height="28" rx="6" fill="#fffdf8" stroke="#d4af37" stroke-width="2" />
+              <circle cx="14" cy="32" r="2.6" fill="#1f1712" />
+              <circle cx="20" cy="38" r="2.6" fill="#1f1712" />
+              <circle cx="26" cy="44" r="2.6" fill="#1f1712" />
+            </g>
+            <g transform="rotate(18 148 40)">
+              <rect x="134" y="24" width="28" height="28" rx="6" fill="#8b1c22" stroke="#f6e27a" stroke-width="2" />
+              <circle cx="142" cy="32" r="2.6" fill="#fff7e6" />
+              <circle cx="154" cy="32" r="2.6" fill="#fff7e6" />
+              <circle cx="142" cy="44" r="2.6" fill="#fff7e6" />
+              <circle cx="154" cy="44" r="2.6" fill="#fff7e6" />
+            </g>
+            <circle cx="72" cy="39" r="14" fill="#f7efe0" stroke="#d4af37" stroke-width="2.5" />
+            <circle cx="72" cy="39" r="9" fill="none" stroke="#c8b99c" stroke-width="1.5" />
+            <circle cx="96" cy="39" r="14" fill="#8b1c22" stroke="#f6e27a" stroke-width="2.5" />
+            <circle cx="96" cy="39" r="9" fill="none" stroke="#f29ca0" stroke-width="1.5" />
+          </svg>
+        </div>
+
+        <h1 class="font-cinzel text-3xl sm:text-5xl font-black tracking-[0.14em] text-transparent bg-clip-text bg-gradient-to-b from-[#fff9e2] via-[#f6e27a] to-[#c49222] drop-shadow-[0_4px_12px_rgba(0,0,0,0.65)] mb-0.5">
+          BACKGAMMON
+        </h1>
+        <p class="text-sm sm:text-base font-extrabold tracking-[0.22em] text-[#f9e79f]/90 mb-4 drop-shadow">
+          バックギャモン
+        </p>
+
+        <!-- 3つのモードカードタブ -->
+        <div class="w-full max-w-lg space-y-4 text-left mb-5">
+          <div>
+            <div class="text-xs font-extrabold text-[#f9e79f] mb-2">🎮 対戦モード</div>
+            <div class="grid grid-cols-3 gap-2">
+              <button id="mode-cpu-btn" type="button" onclick="selectMode('cpu')"
+                class="btn-classic rounded-xl p-2.5 sm:p-3 border-2 text-center font-extrabold text-xs sm:text-sm cursor-pointer">
+                <div class="text-lg mb-0.5">🤖</div>
+                <div>1人用 (CPU)</div>
+                <div class="text-[10px] font-bold opacity-75 mt-0.5">2段階AI対戦</div>
+              </button>
+              <button id="mode-local-btn" type="button" onclick="selectMode('local')"
+                class="btn-classic rounded-xl p-2.5 sm:p-3 border-2 text-center font-extrabold text-xs sm:text-sm cursor-pointer">
+                <div class="text-lg mb-0.5">👥</div>
+                <div>1台で対戦</div>
+                <div class="text-[10px] font-bold opacity-75 mt-0.5">2人で交互プレイ</div>
+              </button>
+              <button id="mode-online-btn" type="button" onclick="selectMode('online')"
+                class="btn-classic rounded-xl p-2.5 sm:p-3 border-2 text-center font-extrabold text-xs sm:text-sm cursor-pointer">
+                <div class="text-lg mb-0.5">🌐</div>
+                <div>通信対戦</div>
+                <div class="text-[10px] font-bold opacity-75 mt-0.5">IDで即オンライン</div>
+              </button>
+            </div>
+          </div>
+
+          <!-- CPU強さ選択 -->
+          <div id="cpu-level-wrap" class="bg-black/30 rounded-xl p-3 border border-[#d4af37]/25">
+            <div class="text-xs font-extrabold text-emerald-200 mb-2">CPUの強さ</div>
+            <div class="grid grid-cols-2 gap-2">
+              <button id="diff-easy-btn" type="button" onclick="selectDifficulty('easy')"
+                class="btn-classic rounded-lg py-2 px-3 text-xs sm:text-sm font-extrabold border cursor-pointer">
+                やさしい
+              </button>
+              <button id="diff-normal-btn" type="button" onclick="selectDifficulty('normal')"
+                class="btn-classic rounded-lg py-2 px-3 text-xs sm:text-sm font-extrabold border cursor-pointer">
+                ふつう
+              </button>
+            </div>
+          </div>
+
+          <!-- 通信対戦パネル（PeerJS） -->
+          <div id="online-panel" class="hidden bg-black/35 rounded-xl p-3.5 border border-sky-400/35 space-y-3">
+            <div id="online-entry-buttons" class="space-y-2.5">
+              <button type="button" onclick="hostCreateRoom()"
+                class="btn-classic w-full py-2.5 rounded-xl font-extrabold text-xs sm:text-sm text-[#1e1208] bg-gradient-to-b from-[#fef08a] to-[#d4af37] border border-[#fff7cc] cursor-pointer">
+                ✨ 接続IDを発行する（部屋を作る）
+              </button>
+              <div class="border-t border-white/10 pt-2.5 flex gap-2">
+                <input id="online-join-id" type="text" maxlength="12" placeholder="例: BG-1234"
+                  class="flex-1 rounded-lg bg-black/50 border border-sky-300/40 px-3 py-2 text-sm font-bold uppercase tracking-wider text-sky-100 placeholder-white/35 focus:outline-none focus:border-sky-300" />
+                <button type="button" onclick="guestJoinRoom()"
+                  class="btn-classic px-4 py-2 rounded-xl font-extrabold text-xs sm:text-sm text-white bg-gradient-to-b from-sky-500 to-blue-700 border border-sky-300 cursor-pointer whitespace-nowrap">
+                  🚀 入室する
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 簡易ルール -->
+          <div class="bg-black/25 rounded-xl p-3 border border-white/10 text-[11px] sm:text-xs text-emerald-100/85 leading-relaxed">
+            <div>・<strong class="text-[#fff5dc]">白（1P / ホスト）</strong>：24 → 1 へ進み、右下からベアオフ</div>
+            <div>・<strong class="text-rose-300">赤（CPU / 2P / ゲスト）</strong>：1 → 24 へ進み、右上からベアオフ</div>
+          </div>
+        </div>
+
+        <!-- 大きなゴールド立体ボタン -->
+        <button id="home-start-btn" type="button" onclick="startGame()"
+          class="btn-classic w-full max-w-lg py-3.5 rounded-2xl font-black text-lg text-[#241207] bg-gradient-to-b from-[#fff0a6] via-[#e2b948] to-[#b5841d] border-2 border-[#fff7d1] shadow-[0_6px_22px_rgba(0,0,0,0.48)] cursor-pointer">
+          ▶ ゲームスタート！
+        </button>
+
+        <!-- ルール＆効果音ボタン -->
+        <div class="mt-4 flex items-center justify-center gap-3">
+          <button type="button" onclick="openRulesModal()"
+            class="btn-classic px-4 py-1.5 rounded-full bg-black/35 hover:bg-black/50 border border-[#d4af37]/50 text-xs font-bold text-[#f9e79f] cursor-pointer">
+            📖 ルール
+          </button>
+          <button id="home-sound-btn" type="button" onclick="toggleSound()"
+            class="btn-classic px-4 py-1.5 rounded-full bg-black/35 hover:bg-black/50 border border-white/25 text-xs font-bold text-emerald-100 cursor-pointer">
+            🔊 効果音：ON
+          </button>
+        </div>
+
+        <!-- フィーチャーバッジ -->
+        <div class="mt-5 pt-3.5 border-t border-white/10 w-full flex flex-wrap items-center justify-center gap-1.5 sm:gap-2">
+          <span class="px-2.5 py-0.5 rounded-full bg-black/35 border border-[#d4af37]/30 text-[10px] font-bold text-emerald-100/85">ゾロ目4回</span>
+          <span class="px-2.5 py-0.5 rounded-full bg-black/35 border border-[#d4af37]/30 text-[10px] font-bold text-emerald-100/85">バー復帰</span>
+          <span class="px-2.5 py-0.5 rounded-full bg-black/35 border border-[#d4af37]/30 text-[10px] font-bold text-emerald-100/85">ベアオフ</span>
+          <span class="px-2.5 py-0.5 rounded-full bg-black/35 border border-[#d4af37]/30 text-[10px] font-bold text-emerald-100/85">自動パス</span>
+          <span class="px-2.5 py-0.5 rounded-full bg-black/35 border border-[#d4af37]/30 text-[10px] font-bold text-emerald-100/85">効果音</span>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- ===================== 対局画面 ===================== -->
+  <section id="game-screen" class="relative z-10 hidden w-full max-w-[1060px] flex-col gap-2">
+    <!-- 上部ヘッダー -->
+    <div class="flex flex-wrap items-center justify-between gap-2 px-1">
+      <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+        <button type="button" onclick="onClickExitGame()"
+          class="btn-classic px-3 py-1.5 rounded-xl bg-stone-900/85 hover:bg-stone-800 border border-[#d4af37]/55 text-[#f9e79f] text-xs font-bold cursor-pointer">
+          ← ホームへ戻る
+        </button>
+        <button type="button" onclick="openRulesModal()"
+          class="btn-classic px-3 py-1.5 rounded-xl bg-stone-900/85 hover:bg-stone-800 border border-[#d4af37]/40 text-[#f9e79f] text-xs font-bold cursor-pointer">
+          📖 ルール
+        </button>
+        <button id="game-sound-btn" type="button" onclick="toggleSound()"
+          class="btn-classic px-3 py-1.5 rounded-xl bg-stone-900/85 hover:bg-stone-800 border border-white/20 text-emerald-100 text-xs font-bold cursor-pointer">
+          🔊 ON
+        </button>
+        <button id="header-undo-btn" type="button" onclick="undoMove()" disabled
+          class="btn-classic px-3 py-1.5 rounded-xl bg-stone-900/85 hover:bg-stone-800 border border-stone-500 text-stone-100 text-xs font-bold cursor-pointer">
+          ↩ Undo
+        </button>
+      </div>
+
+      <!-- 手番バッジ -->
+      <div id="turn-banner"
+        class="px-4 py-1.5 rounded-full bg-black/55 border border-[#d4af37]/70 text-xs sm:text-sm font-black tracking-wide flex items-center gap-2 shadow-lg">
+        <span id="turn-dot" class="w-3 h-3 rounded-full inline-block"></span>
+        <span id="turn-text">先手を決定中...</span>
+      </div>
+
+      <!-- ピップ数 -->
+      <div class="flex items-center gap-2 text-[11px] sm:text-xs font-bold">
+        <div class="px-2.5 py-1 rounded-lg bg-[#f7efe0]/95 text-[#2a1509] border border-[#c8b99c] shadow-sm">
+          白 Pip: <span id="pip-white" class="font-cinzel font-black">167</span>
+        </div>
+        <div class="px-2.5 py-1 rounded-lg bg-[#6b191d]/95 text-[#fdf6e7] border border-[#c85a60] shadow-sm">
+          赤 Pip: <span id="pip-red" class="font-cinzel font-black">167</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- メインボード -->
+    <div class="wood-frame rounded-2xl p-2 sm:p-3.5 w-full">
+      <div class="relative w-full rounded-xl overflow-hidden shadow-inner border-2 border-[#2b170b] bg-[#143525]">
+        <svg id="board-svg" viewBox="0 0 920 600" class="w-full h-auto block" role="img" aria-label="バックギャモン盤面"></svg>
+        <div id="toast-msg"
+          class="pointer-events-none opacity-0 translate-y-2 absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-30 px-5 py-2.5 rounded-2xl bg-black/88 border border-[#f9e79f]/85 text-[#fff6d6] font-black text-sm sm:text-base shadow-2xl whitespace-nowrap">
+          メッセージ
+        </div>
+      </div>
+    </div>
+
+    <!-- 下部コントロールバー -->
+    <div class="wood-frame rounded-2xl px-3 py-2.5 sm:px-5 sm:py-3 flex flex-wrap items-center justify-between gap-2.5">
+      <div class="flex items-center gap-3">
+        <div id="dice-container" class="flex items-center gap-2 min-h-[44px]">
+          <div class="text-xs text-emerald-100/70 font-bold">サイコロを振ってください</div>
+        </div>
+        <div id="remaining-badge" class="hidden sm:flex items-center gap-1.5 text-xs font-bold text-[#f9e79f] bg-black/40 px-2.5 py-1 rounded-lg border border-white/10">
+          残り: <span id="remaining-text">-</span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 flex-wrap justify-end ml-auto">
+        <button id="undo-btn" type="button" onclick="undoMove()" disabled
+          class="btn-classic px-3 py-2 rounded-xl bg-stone-800 hover:bg-stone-700 border border-stone-500 text-stone-100 text-xs sm:text-sm font-bold cursor-pointer">
+          ↩ 1手戻す
+        </button>
+        <button id="confirm-btn" type="button" onclick="confirmTurn()" disabled
+          class="btn-classic hidden px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 border border-emerald-300 text-white text-xs sm:text-sm font-black cursor-pointer">
+          ✓ ターン確定
+        </button>
+        <button id="roll-btn" type="button" onclick="onClickRoll()"
+          class="btn-classic px-5 py-2 rounded-xl bg-gradient-to-b from-[#fff0a6] via-[#e2b948] to-[#b5841d] border-2 border-[#fff7d1] text-[#241207] text-xs sm:text-sm font-black shadow-md cursor-pointer">
+          🎲 サイコロを振る
+        </button>
+      </div>
+    </div>
+
+    <div id="guide-bar" class="text-center text-xs text-emerald-100/85 font-medium px-2 pb-1">
+      白：上の右（24）→ 上の左（13）→ 下の左（12）→ 下の右（1）へ進み、右下からベアオフします。
+    </div>
+  </section>
+
+  <!-- ===================== ルール説明モーダル ===================== -->
+  <div id="rules-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4" onclick="closeRulesModal(event)">
+    <div class="wood-frame rounded-3xl p-3 max-w-lg w-full" onclick="event.stopPropagation()">
+      <div class="felt-table rounded-2xl p-5 sm:p-6 border border-[#d4af37]/50 max-h-[82vh] overflow-y-auto text-left">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="text-xl sm:text-2xl font-black text-[#f9e79f]">📖 バックギャモンのルール</h2>
+          <button type="button" onclick="closeRulesModal()"
+            class="btn-classic w-8 h-8 rounded-full bg-black/45 border border-white/25 text-white font-bold cursor-pointer">✕</button>
+        </div>
+        <div class="space-y-3 text-xs sm:text-sm text-emerald-50/95 leading-relaxed">
+          <div class="bg-black/30 rounded-xl p-3 border border-[#d4af37]/25">
+            <div class="font-black text-[#f9e79f] mb-1">🏆 勝利条件</div>
+            自分の15個の駒をすべて自陣（白は1〜6、赤は19〜24）に集め、相手より先に盤外へ出し切った（ベアオフ）プレイヤーの勝利です。
+          </div>
+          <div class="bg-black/30 rounded-xl p-3 border border-[#d4af37]/25">
+            <div class="font-black text-[#f9e79f] mb-1">🎲 駒の進み方とゾロ目</div>
+            <ul class="list-disc list-inside space-y-1">
+              <li>サイコロ2個の出目分だけ、自分の駒を進めます。</li>
+              <li><strong>白</strong>は 24 → 1、<strong>赤</strong>は 1 → 24 の向きに進みます。</li>
+              <li>同じ目の<strong>ゾロ目</strong>が出た場合は、その出目で<strong>4回</strong>行動できます。</li>
+            </ul>
+          </div>
+          <div class="bg-black/30 rounded-xl p-3 border border-[#d4af37]/25">
+            <div class="font-black text-[#f9e79f] mb-1">💥 ヒット＆バー（復帰）</div>
+            <ul class="list-disc list-inside space-y-1">
+              <li>相手の駒が<strong>1個だけ</strong>ある場所（ブロット）に止まると「ヒット」となり、相手の駒を中央のバーへ送ります。</li>
+              <li>バーに駒がある間は、他の駒より先にバーからの復帰（エンター）が必要です。</li>
+            </ul>
+          </div>
+          <div class="bg-black/30 rounded-xl p-3 border border-[#d4af37]/25">
+            <div class="font-black text-[#f9e79f] mb-1">🛡️ ブロック</div>
+            相手の駒が<strong>2個以上</strong>重なっている場所には入ることができません。自分の駒も2個以上重ねて安全地帯を作りましょう。
+          </div>
+          <div class="bg-black/30 rounded-xl p-3 border border-[#d4af37]/25">
+            <div class="font-black text-[#f9e79f] mb-1">🚪 ベアオフ（ゴール）</div>
+            15個すべてが自陣に入ると盤外へ出せます。出目ぴったりの場所から出せるほか、それより遠い位置に駒がない場合は、大きい出目で一番遠い駒から出せます。
+          </div>
+        </div>
+        <button type="button" onclick="closeRulesModal()"
+          class="btn-classic mt-5 w-full py-2.5 rounded-xl font-black text-sm text-[#241207] bg-gradient-to-b from-[#fff0a6] to-[#c49222] border border-[#fff7d1] cursor-pointer">
+          閉じる
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== 先手決定モーダル ===================== -->
+  <div id="opening-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="wood-frame rounded-3xl p-3 max-w-sm w-full">
+      <div class="felt-table rounded-2xl p-6 text-center border border-[#d4af37]/40">
+        <div class="font-cinzel text-xs font-bold tracking-widest text-[#f9e79f] mb-1">OPENING ROLL</div>
+        <h2 class="text-2xl font-black text-white mb-4">先手決定ロール</h2>
+        <div class="flex items-center justify-center gap-6 mb-4">
+          <div class="flex flex-col items-center gap-2">
+            <span id="open-white-label" class="text-xs font-bold text-[#f7efe0]">白</span>
+            <div id="open-die-white" class="die-face"></div>
+          </div>
+          <div class="font-cinzel text-lg font-black text-[#f9e79f]">VS</div>
+          <div class="flex flex-col items-center gap-2">
+            <span id="open-red-label" class="text-xs font-bold text-rose-300">赤</span>
+            <div id="open-die-red" class="die-face die-dark"></div>
+          </div>
+        </div>
+        <p id="opening-result-text" class="text-sm font-bold text-[#fff5dc] min-h-[24px]">サイコロを振っています...</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== 勝敗結果モーダル ===================== -->
+  <div id="result-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="wood-frame rounded-3xl p-3 max-w-sm w-full">
+      <div class="felt-table rounded-2xl p-6 text-center border border-[#d4af37]/50">
+        <div class="text-4xl mb-2">🏆</div>
+        <div class="font-cinzel text-xs font-bold tracking-widest text-[#f9e79f] mb-1">GAME SET</div>
+        <h2 id="result-title" class="text-2xl sm:text-3xl font-black text-white mb-2">白の勝利！</h2>
+        <p id="result-sub" class="text-xs sm:text-sm text-emerald-100/85 mb-6">15枚すべてのコマをベアオフしました。</p>
+        <div class="flex flex-col gap-2.5">
+          <button id="rematch-btn" type="button" onclick="onClickRematch()"
+            class="btn-classic w-full py-3 rounded-xl font-black text-base text-[#241207] bg-gradient-to-b from-[#fff0a6] via-[#e2b948] to-[#b5841d] border-2 border-[#fff7d1] cursor-pointer">
+            もう1戦する
+          </button>
+          <button type="button" onclick="onClickExitGame()"
+            class="btn-classic w-full py-2.5 rounded-xl font-bold text-sm text-emerald-100 bg-black/40 hover:bg-black/60 border border-white/20 cursor-pointer">
+            ホームへ戻る
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== オンライン対戦ルーム専用モーダル ===================== -->
+  <div id="online-room-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="wood-frame rounded-3xl p-3 max-w-md w-full">
+      <div class="felt-table rounded-2xl p-5 sm:p-6 border border-[#d4af37]/55 space-y-4 text-left">
+        <div class="flex items-center justify-between gap-2 border-b border-white/15 pb-3">
+          <div class="flex items-center gap-2">
+            <span class="text-2xl">🌐</span>
+            <div>
+              <h2 class="text-lg font-black text-[#f9e79f] leading-tight">オンライン対戦ルーム</h2>
+              <p id="online-room-subtitle" class="text-[11px] font-bold text-emerald-100/80">メンバーと名前を確認して開始します</p>
+            </div>
+          </div>
+          <span id="online-room-role-badge" class="px-2.5 py-1 rounded-full text-[11px] font-black bg-amber-200/20 text-[#f9e79f] border border-[#d4af37]/60 shrink-0">
+            ホスト
+          </span>
+        </div>
+
+        <!-- 接続ID表示・コピー -->
+        <div class="bg-black/40 rounded-xl p-3 border border-[#d4af37]/40 flex items-center justify-between gap-2">
+          <div>
+            <div class="text-[10px] font-bold text-emerald-200/80">接続ID</div>
+            <div id="online-room-id-display" class="font-cinzel text-lg sm:text-xl font-black text-[#f9e79f] tracking-widest">BG----</div>
+          </div>
+          <button type="button" onclick="copyRoomId()"
+            class="btn-classic px-3 py-1.5 rounded-lg bg-stone-800 border border-[#d4af37]/60 text-xs font-bold text-[#f9e79f] cursor-pointer">
+            📋 コピー
+          </button>
+        </div>
+
+        <!-- プレイヤー名設定（モーダル内へ移動） -->
+        <div class="bg-black/30 rounded-xl p-3 border border-sky-300/35 space-y-1.5">
+          <label for="online-nickname" class="block text-xs font-extrabold text-sky-200">👤 自分のプレイヤー名</label>
+          <div class="flex gap-2">
+            <input id="online-nickname" type="text" maxlength="12" placeholder="プレイヤー名を入力"
+              onkeydown="if(event.key==='Enter') updateMyOnlineName()"
+              class="flex-1 rounded-lg bg-black/55 border border-white/25 px-3 py-1.5 text-sm text-white placeholder-white/40 focus:outline-none focus:border-sky-300" />
+            <button type="button" onclick="updateMyOnlineName()"
+              class="btn-classic px-3.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 border border-sky-300 text-xs font-black text-white cursor-pointer whitespace-nowrap">
+              変更
+            </button>
+          </div>
+        </div>
+
+        <!-- 部屋内のメンバー一覧 -->
+        <div class="bg-black/35 rounded-xl p-3 border border-white/15 space-y-2">
+          <div class="text-xs font-extrabold text-[#f9e79f]">👥 部屋のメンバー</div>
+          <div id="room-slot-white" class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-black/40 border border-[#f7efe0]/30">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-3.5 h-3.5 rounded-full bg-[#f7efe0] border border-[#b9aa90] shrink-0"></span>
+              <span class="text-[11px] font-bold text-[#f7efe0]/80 shrink-0">白 (ホスト)</span>
+              <span id="room-member-white-name" class="text-xs sm:text-sm font-black text-white truncate">待機中...</span>
+            </div>
+            <span id="room-member-white-tag" class="hidden px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-300/20 text-[#f9e79f] border border-[#f9e79f]/50 shrink-0">あなた</span>
+          </div>
+          <div id="room-slot-red" class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-black/40 border border-rose-400/30">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-3.5 h-3.5 rounded-full bg-[#a02229] border border-[#f29ca0] shrink-0"></span>
+              <span class="text-[11px] font-bold text-rose-200/80 shrink-0">赤 (ゲスト)</span>
+              <span id="room-member-red-name" class="text-xs sm:text-sm font-black text-emerald-100/50 truncate">入室待ち...</span>
+            </div>
+            <span id="room-member-red-tag" class="hidden px-2 py-0.5 rounded-full text-[10px] font-black bg-sky-300/20 text-sky-200 border border-sky-300/50 shrink-0">あなた</span>
+          </div>
+        </div>
+
+        <div id="online-status-text" class="text-xs font-bold text-sky-200 text-center">相手の接続を待っています...</div>
+
+        <!-- アクションボタン -->
+        <div class="flex items-center justify-between gap-2.5 pt-1">
+          <button type="button" onclick="leaveOnlineRoom()"
+            class="btn-classic px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm text-rose-200 bg-rose-950/75 border border-rose-400/50 cursor-pointer">
+            🚪 部屋を出る
+          </button>
+          <button id="online-start-btn" type="button" onclick="hostStartOnlineGame()" disabled
+            class="hidden btn-classic flex-1 py-2.5 rounded-xl font-black text-sm text-[#241207] bg-gradient-to-b from-[#fce88d] to-[#c49222] border border-[#fff3b8] cursor-pointer">
+            ▶ ゲームスタート！
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const WHITE = 1;
+    const RED = -1;
+    const BAR = 'bar';
+    const BEAR_OFF = 'off';
+
+    let config = {
+      mode: 'cpu', // 'cpu' | 'local' | 'online'
+      difficulty: 'normal', // 'easy' | 'normal'
+      soundOn: true
+    };
+
+    let state = {
+      points: new Array(25).fill(0),
+      bar: { [WHITE]: 0, [RED]: 0 },
+      off: { [WHITE]: 0, [RED]: 0 },
+      turn: WHITE,
+      phase: 'opening',
+      dice: [],
+      remainingDice: [],
+      usedDiceIdx: [],
+      selectedSource: null,
+      legalMoves: [],
+      allLegalMoves: [],
+      history: [],
+      lastMovedTo: null
+    };
+
+    // PeerJS 通信対戦状態
+    let net = {
+      peer: null,
+      conn: null,
+      role: null, // 'host' | 'guest'
+      roomId: '',
+      myColor: WHITE,
+      myName: '',
+      peerName: '',
+      connected: false
+    };
+
+    let audioCtx = null;
+    let cpuTimer = null;
+    let toastTimer = null;
+
+    // ---------------------------------------------------------
+    // 効果音（Web Audio API）
+    // ---------------------------------------------------------
+    function ensureAudio() {
+      if (!audioCtx && (window.AudioContext || window.webkitAudioContext)) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+    }
+    function playTone(freq, duration, type = 'sine', vol = 0.08, delay = 0) {
+      if (!config.soundOn) return;
+      try {
+        ensureAudio();
+        if (!audioCtx) return;
+        const t = audioCtx.currentTime + delay;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, t);
+        gain.gain.setValueAtTime(0.0001, t);
+        gain.gain.exponentialRampToValueAtTime(vol, t + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(t);
+        osc.stop(t + duration + 0.02);
+      } catch (_) {}
+    }
+    function sfxDiceRoll() {
+      for (let i = 0; i < 6; i++) playTone(320 + Math.random() * 480, 0.045, 'triangle', 0.06, i * 0.055);
+    }
+    function sfxMove() {
+      playTone(210, 0.07, 'sine', 0.11, 0);
+      playTone(140, 0.06, 'triangle', 0.06, 0.03);
+    }
+    function sfxHit() {
+      playTone(160, 0.12, 'sawtooth', 0.1, 0);
+      playTone(95, 0.18, 'triangle', 0.14, 0.04);
+    }
+    function sfxBearOff() {
+      playTone(523.25, 0.1, 'sine', 0.08, 0);
+      playTone(659.25, 0.14, 'sine', 0.08, 0.06);
+    }
+    function sfxWin() {
+      [523.25, 659.25, 783.99, 1046.5].forEach((n, i) => playTone(n, 0.25, 'triangle', 0.1, i * 0.11));
+    }
+    function toggleSound() {
+      config.soundOn = !config.soundOn;
+      updateSoundButtons();
+    }
+    function updateSoundButtons() {
+      const h = document.getElementById('home-sound-btn');
+      const g = document.getElementById('game-sound-btn');
+      if (h) h.textContent = config.soundOn ? '🔊 効果音：ON' : '🔇 効果音：OFF';
+      if (g) g.textContent = config.soundOn ? '🔊 ON' : '🔇 OFF';
+    }
+
+    // ---------------------------------------------------------
+    // モーダル・通知・ホームUI
+    // ---------------------------------------------------------
+    function openRulesModal() {
+      document.getElementById('rules-modal').classList.remove('hidden');
+    }
+    function closeRulesModal(e) {
+      if (e && e.target !== document.getElementById('rules-modal')) return;
+      document.getElementById('rules-modal').classList.add('hidden');
+    }
+
+    function selectMode(mode) {
+      config.mode = mode;
+      updateHomeUI();
+    }
+    function selectDifficulty(diff) {
+      config.difficulty = diff;
+      updateHomeUI();
+    }
+    function updateHomeUI() {
+      const cpuBtn = document.getElementById('mode-cpu-btn');
+      const localBtn = document.getElementById('mode-local-btn');
+      const onlineBtn = document.getElementById('mode-online-btn');
+      const activeCls = 'bg-gradient-to-b from-[#d4af37]/35 to-[#a87e1e]/25 border-[#f9e79f] text-[#fff8dc] shadow-md';
+      const inactiveCls = 'bg-black/30 border-white/15 text-emerald-100/80 hover:border-white/35';
+
+      cpuBtn.className = `btn-classic rounded-xl p-2.5 sm:p-3 border-2 text-center font-extrabold text-xs sm:text-sm cursor-pointer ${config.mode === 'cpu' ? activeCls : inactiveCls}`;
+      localBtn.className = `btn-classic rounded-xl p-2.5 sm:p-3 border-2 text-center font-extrabold text-xs sm:text-sm cursor-pointer ${config.mode === 'local' ? activeCls : inactiveCls}`;
+      onlineBtn.className = `btn-classic rounded-xl p-2.5 sm:p-3 border-2 text-center font-extrabold text-xs sm:text-sm cursor-pointer ${config.mode === 'online' ? activeCls : inactiveCls}`;
+
+      document.getElementById('cpu-level-wrap').style.display = config.mode === 'cpu' ? 'block' : 'none';
+      document.getElementById('online-panel').classList.toggle('hidden', config.mode !== 'online');
+      document.getElementById('home-start-btn').classList.toggle('hidden', config.mode === 'online');
+
+      const easyBtn = document.getElementById('diff-easy-btn');
+      const normBtn = document.getElementById('diff-normal-btn');
+      const dActive = 'bg-[#e2b948] border-[#fff3b8] text-[#241207]';
+      const dInactive = 'bg-black/35 border-white/15 text-emerald-100/80';
+      easyBtn.className = `btn-classic rounded-lg py-2 px-3 text-xs sm:text-sm font-extrabold border cursor-pointer ${config.difficulty === 'easy' ? dActive : dInactive}`;
+      normBtn.className = `btn-classic rounded-lg py-2 px-3 text-xs sm:text-sm font-extrabold border cursor-pointer ${config.difficulty === 'normal' ? dActive : dInactive}`;
+    }
+
+    function showToast(msg, duration = 1800) {
+      const el = document.getElementById('toast-msg');
+      el.textContent = msg;
+      el.classList.remove('opacity-0', 'translate-y-2');
+      el.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.add('opacity-0', 'translate-y-2');
+        el.classList.remove('opacity-100', 'translate-y-0');
+      }, duration);
+    }
+
+    function copyRoomId() {
+      const txt = net.roomId;
+      if (!txt) return;
+      const tmp = document.createElement('textarea');
+      tmp.value = txt;
+      document.body.appendChild(tmp);
+      tmp.select();
+      try {
+        document.execCommand('copy');
+        showToast(`接続ID ${txt} をコピーしました`, 1400);
+      } catch (_) {}
+      document.body.removeChild(tmp);
+    }
+
+    // ---------------------------------------------------------
+    // PeerJS 通信対戦ロジック（サンドボックス環境のWebSocket制限対策）
+    // ---------------------------------------------------------
+    function sendNet(payload) {
+      if (config.mode === 'online' && net.conn && net.conn.open) {
+        try { net.conn.send(payload); } catch (_) {}
+      }
+    }
+
+    function setOnlineStatus(text, colorCls = 'text-sky-200') {
+      const el = document.getElementById('online-status-text');
+      if (el) {
+        el.className = `text-xs font-bold text-center ${colorCls}`;
+        el.textContent = text;
+      }
+    }
+
+    function openOnlineRoomModal() {
+      const modal = document.getElementById('online-room-modal');
+      if (modal) modal.classList.remove('hidden');
+      renderRoomMembers();
+    }
+
+    function closeOnlineRoomModal() {
+      const modal = document.getElementById('online-room-modal');
+      if (modal) modal.classList.add('hidden');
+    }
+
+    function renderRoomMembers() {
+      const wNameEl = document.getElementById('room-member-white-name');
+      const rNameEl = document.getElementById('room-member-red-name');
+      const wTagEl = document.getElementById('room-member-white-tag');
+      const rTagEl = document.getElementById('room-member-red-tag');
+      const roleBadge = document.getElementById('online-room-role-badge');
+      if (!wNameEl || !rNameEl) return;
+
+      const isHost = net.role === 'host';
+      const whiteName = isHost ? (net.myName || 'ホスト') : (net.connected ? (net.peerName || 'ホスト') : '接続中...');
+      const redName = isHost ? (net.connected ? (net.peerName || 'ゲスト') : '入室待ち...') : (net.myName || 'ゲスト');
+
+      wNameEl.textContent = whiteName;
+      wNameEl.className = 'text-xs sm:text-sm font-black text-white truncate';
+      rNameEl.textContent = redName;
+      rNameEl.className = `text-xs sm:text-sm font-black truncate ${(isHost && !net.connected) ? 'text-emerald-100/50' : 'text-white'}`;
+
+      if (wTagEl) wTagEl.classList.toggle('hidden', !isHost);
+      if (rTagEl) rTagEl.classList.toggle('hidden', isHost);
+
+      if (roleBadge) {
+        roleBadge.textContent = isHost ? 'ホスト (白)' : 'ゲスト (赤)';
+        roleBadge.className = isHost
+          ? 'px-2.5 py-1 rounded-full text-[11px] font-black bg-amber-200/20 text-[#f9e79f] border border-[#d4af37]/60 shrink-0'
+          : 'px-2.5 py-1 rounded-full text-[11px] font-black bg-sky-200/20 text-sky-200 border border-sky-300/60 shrink-0';
+      }
+    }
+
+    function updateMyOnlineName() {
+      const input = document.getElementById('online-nickname');
+      const nextName = (input ? input.value.trim() : '') || (net.role === 'host' ? 'ホスト' : 'ゲスト');
+      net.myName = nextName;
+      if (input) input.value = nextName;
+      renderRoomMembers();
+      if (net.connected) {
+        sendNet({ type: 'name_update', name: net.myName });
+      }
+      showToast(`プレイヤー名を「${nextName}」に変更しました`, 1400);
+    }
+
+    function cleanupPeer() {
+      if (net.conn) { try { net.conn.close(); } catch (_) {} net.conn = null; }
+      if (net.peer) { try { net.peer.destroy(); } catch (_) {} net.peer = null; }
+      net.connected = false;
+      net.role = null;
+      net.roomId = '';
+      net.peerName = '';
+    }
+
+    function leaveOnlineRoom() {
+      sendNet({ type: 'bye' });
+      cleanupPeer();
+      closeOnlineRoomModal();
+      document.getElementById('online-entry-buttons').classList.remove('hidden');
+      document.getElementById('online-start-btn').classList.add('hidden');
+    }
+
+    function hostCreateRoom() {
+      if (typeof Peer === 'undefined') {
+        showToast('PeerJSを読み込めませんでした', 2000);
+        return;
+      }
+      cleanupPeer();
+      net.role = 'host';
+      net.myColor = WHITE;
+      net.myName = document.getElementById('online-nickname').value.trim() || 'ホスト';
+      const code = `BG-${Math.floor(1000 + Math.random() * 9000)}`;
+      net.roomId = code;
+
+      document.getElementById('online-room-id-display').textContent = code;
+      const startBtn = document.getElementById('online-start-btn');
+      startBtn.classList.remove('hidden');
+      startBtn.disabled = true;
+      openOnlineRoomModal();
+      setOnlineStatus('接続IDを発行しています...', 'text-amber-200');
+
+      try {
+        const peer = new Peer(code);
+        net.peer = peer;
+
+        peer.on('open', () => {
+          setOnlineStatus('相手の接続を待っています...（IDを共有してください）', 'text-sky-200');
+        });
+        peer.on('connection', (conn) => {
+          if (net.conn && net.conn.open) { conn.close(); return; }
+          net.conn = conn;
+          setupConnHandlers(conn);
+        });
+        peer.on('error', (err) => {
+          setOnlineStatus(`WebSocket制限のため通信対戦は利用できません（1人用/1台対戦をご利用ください）`, 'text-rose-300');
+        });
+      } catch (err) {
+        setOnlineStatus(`通信機能は制限されています。1人用または1台で対戦をお楽しみください。`, 'text-rose-300');
+      }
+    }
+
+    function guestJoinRoom() {
+      if (typeof Peer === 'undefined') {
+        showToast('PeerJSを読み込めませんでした', 2000);
+        return;
+      }
+      const raw = document.getElementById('online-join-id').value.trim().toUpperCase();
+      if (!raw) {
+        showToast('接続ID（例: BG-1234）を入力してください', 1600);
+        return;
+      }
+      cleanupPeer();
+      net.role = 'guest';
+      net.myColor = RED;
+      net.myName = document.getElementById('online-nickname').value.trim() || 'ゲスト';
+      net.roomId = raw;
+
+      document.getElementById('online-room-id-display').textContent = raw;
+      document.getElementById('online-start-btn').classList.add('hidden');
+      openOnlineRoomModal();
+      setOnlineStatus('ホストへ接続中...', 'text-amber-200');
+
+      try {
+        const peer = new Peer();
+        net.peer = peer;
+        peer.on('open', () => {
+          const conn = peer.connect(raw, { reliable: true });
+          net.conn = conn;
+          setupConnHandlers(conn);
+        });
+        peer.on('error', (err) => {
+          setOnlineStatus(`WebSocket制限のため接続できません。1人用/1台対戦をご利用ください。`, 'text-rose-300');
+        });
+      } catch (err) {
+        setOnlineStatus(`通信機能は制限されています。1人用または1台で対戦をお楽しみください。`, 'text-rose-300');
+      }
+    }
+
+    function setupConnHandlers(conn) {
+      conn.on('open', () => {
+        net.connected = true;
+        sendNet({ type: 'hello', name: net.myName });
+        renderRoomMembers();
+        if (net.role === 'guest') {
+          setOnlineStatus('接続完了！ホストの開始を待っています...', 'text-emerald-300');
+        }
+      });
+      conn.on('data', (data) => handleNetMessage(data));
+      conn.on('close', () => {
+        if (net.connected) {
+          net.connected = false;
+          net.peerName = '';
+          renderRoomMembers();
+          showToast('⚠️ 相手が切断しました', 2400);
+          setOnlineStatus('相手が切断しました', 'text-rose-300');
+          document.getElementById('online-start-btn').disabled = true;
+        }
+      });
+    }
+
+    function handleNetMessage(data) {
+      if (!data || !data.type) return;
+      if (data.type === 'hello' || data.type === 'name_update') {
+        net.peerName = data.name || (net.role === 'host' ? 'ゲスト' : 'ホスト');
+        renderRoomMembers();
+        if (data.type === 'hello' && net.role === 'host') {
+          setOnlineStatus(`✅ ${net.peerName} さんが入室しました！`, 'text-emerald-300');
+          document.getElementById('online-start-btn').disabled = false;
+        }
+        if (data.type === 'name_update') {
+          showToast(`相手が名前を「${net.peerName}」に変更しました`, 1400);
+        }
+      } else if (data.type === 'start_game') {
+        closeOnlineRoomModal();
+        launchGameScreen();
+        showOpeningRollResult(data.dW, data.dR, data.first);
+      } else if (data.type === 'roll') {
+        applyRollDiceValues(data.d1, data.d2, false);
+      } else if (data.type === 'move') {
+        applyRemoteMove(data.move);
+      } else if (data.type === 'undo') {
+        undoMove(false);
+      } else if (data.type === 'end_turn') {
+        endTurn(false);
+      } else if (data.type === 'bye') {
+        showToast('⚠️ 相手が対局を終了しました', 2400);
+        if (!document.getElementById('game-screen').classList.contains('hidden')) {
+          goHome(false);
+        }
+      }
+    }
+
+    function hostStartOnlineGame() {
+      if (net.role !== 'host' || !net.connected) return;
+      let dW = 1, dR = 1;
+      while (dW === dR) {
+        dW = 1 + Math.floor(Math.random() * 6);
+        dR = 1 + Math.floor(Math.random() * 6);
+      }
+      const first = dW > dR ? WHITE : RED;
+      closeOnlineRoomModal();
+      sendNet({ type: 'start_game', dW, dR, first });
+      launchGameScreen();
+      showOpeningRollResult(dW, dR, first);
+    }
+
+    function isMyOnlineTurn() {
+      return config.mode !== 'online' || state.turn === net.myColor;
+    }
+
+    // ---------------------------------------------------------
+    // 初期配置・画面遷移
+    // ---------------------------------------------------------
+    function initStandardBoard() {
+      const pts = new Array(25).fill(0);
+      pts[24] = 2; pts[13] = 5; pts[8] = 3; pts[6] = 5;
+      pts[1] = -2; pts[12] = -5; pts[17] = -3; pts[19] = -5;
+
+      state.points = pts;
+      state.bar = { [WHITE]: 0, [RED]: 0 };
+      state.off = { [WHITE]: 0, [RED]: 0 };
+      state.dice = [];
+      state.remainingDice = [];
+      state.usedDiceIdx = [];
+      state.selectedSource = null;
+      state.legalMoves = [];
+      state.allLegalMoves = [];
+      state.history = [];
+      state.lastMovedTo = null;
+    }
+
+    function launchGameScreen() {
+      clearTimeout(cpuTimer);
+      document.getElementById('result-modal').classList.add('hidden');
+      document.getElementById('home-screen').classList.add('hidden');
+      document.getElementById('game-screen').classList.remove('hidden');
+      document.getElementById('game-screen').classList.add('flex');
+      initStandardBoard();
+      state.phase = 'opening';
+      renderAll();
+    }
+
+    function onClickExitGame() {
+      if (config.mode === 'online' && net.connected) {
+        sendNet({ type: 'bye' });
+      }
+      goHome(true);
+    }
+
+    function goHome(doCleanup = true) {
+      clearTimeout(cpuTimer);
+      if (doCleanup && config.mode === 'online') leaveOnlineRoom();
+      document.getElementById('result-modal').classList.add('hidden');
+      document.getElementById('opening-modal').classList.add('hidden');
+      document.getElementById('game-screen').classList.add('hidden');
+      document.getElementById('game-screen').classList.remove('flex');
+      document.getElementById('home-screen').classList.remove('hidden');
+    }
+
+    function startGame() {
+      if (config.mode === 'online') {
+        hostStartOnlineGame();
+        return;
+      }
+      launchGameScreen();
+      runOpeningRoll();
+    }
+
+    function onClickRematch() {
+      if (config.mode === 'online') {
+        if (net.role === 'host') {
+          hostStartOnlineGame();
+        } else {
+          showToast('ホストが再戦を開始するのを待っています...', 1600);
+        }
+        return;
+      }
+      startGame();
+    }
+
+    function playerLabel(player) {
+      if (config.mode === 'online') {
+        if (player === net.myColor) return `${player === WHITE ? '白' : '赤'}（${net.myName}）`;
+        return `${player === WHITE ? '白' : '赤'}（${net.peerName || '相手'}）`;
+      }
+      if (player === WHITE) return config.mode === 'cpu' ? '白（あなた）' : '白（1P）';
+      return config.mode === 'cpu' ? '赤（CPU）' : '赤（2P）';
+    }
+
+    // ---------------------------------------------------------
+    // 先手決定ロール演出
+    // ---------------------------------------------------------
+    function showOpeningRollResult(dW, dR, first) {
+      const modal = document.getElementById('opening-modal');
+      const wDie = document.getElementById('open-die-white');
+      const rDie = document.getElementById('open-die-red');
+      document.getElementById('open-white-label').textContent = playerLabel(WHITE);
+      document.getElementById('open-red-label').textContent = playerLabel(RED);
+      document.getElementById('opening-result-text').textContent = 'サイコロを振っています...';
+      modal.classList.remove('hidden');
+      sfxDiceRoll();
+      renderDieElement(wDie, dW);
+      renderDieElement(rDie, dR);
+      wDie.classList.remove('rolling'); rDie.classList.remove('rolling');
+      void wDie.offsetWidth;
+      wDie.classList.add('rolling'); rDie.classList.add('rolling');
+
+      setTimeout(() => {
+        state.turn = first;
+        document.getElementById('opening-result-text').textContent = `${playerLabel(first)} の先手！（${dW} vs ${dR}）`;
+        setTimeout(() => {
+          modal.classList.add('hidden');
+          state.dice = [dW, dR];
+          state.remainingDice = [dW, dR];
+          state.usedDiceIdx = [false, false];
+          state.history = [];
+          state.selectedSource = null;
+          beginMovePhase();
+        }, 1050);
+      }, 520);
+    }
+
+    function runOpeningRoll() {
+      const modal = document.getElementById('opening-modal');
+      const wDie = document.getElementById('open-die-white');
+      const rDie = document.getElementById('open-die-red');
+      document.getElementById('open-white-label').textContent = playerLabel(WHITE);
+      document.getElementById('open-red-label').textContent = playerLabel(RED);
+      document.getElementById('opening-result-text').textContent = 'サイコロを振っています...';
+      modal.classList.remove('hidden');
+
+      const attempt = () => {
+        sfxDiceRoll();
+        const dW = 1 + Math.floor(Math.random() * 6);
+        const dR = 1 + Math.floor(Math.random() * 6);
+        renderDieElement(wDie, dW); renderDieElement(rDie, dR);
+        wDie.classList.remove('rolling'); rDie.classList.remove('rolling');
+        void wDie.offsetWidth;
+        wDie.classList.add('rolling'); rDie.classList.add('rolling');
+
+        setTimeout(() => {
+          if (dW === dR) {
+            document.getElementById('opening-result-text').textContent = `${dW} と ${dR} で引き分け！もう一度振ります...`;
+            setTimeout(attempt, 850);
+          } else {
+            const first = dW > dR ? WHITE : RED;
+            state.turn = first;
+            document.getElementById('opening-result-text').textContent = `${playerLabel(first)} の先手！（${dW} vs ${dR}）`;
+            setTimeout(() => {
+              modal.classList.add('hidden');
+              state.dice = [dW, dR];
+              state.remainingDice = [dW, dR];
+              state.usedDiceIdx = [false, false];
+              state.history = [];
+              state.selectedSource = null;
+              beginMovePhase();
+            }, 1050);
+          }
+        }, 520);
+      };
+      setTimeout(attempt, 200);
+    }
+
+    // ---------------------------------------------------------
+    // ルールエンジン
+    // ---------------------------------------------------------
+    function cloneStateSnapshot() {
+      return {
+        points: state.points.slice(),
+        bar: { [WHITE]: state.bar[WHITE], [RED]: state.bar[RED] },
+        off: { [WHITE]: state.off[WHITE], [RED]: state.off[RED] },
+        remainingDice: state.remainingDice.slice(),
+        usedDiceIdx: state.usedDiceIdx.slice(),
+        lastMovedTo: state.lastMovedTo
+      };
+    }
+
+    function canBearOff(pts, bar, player) {
+      if (bar[player] > 0) return false;
+      if (player === WHITE) {
+        for (let p = 7; p <= 24; p++) if (pts[p] > 0) return false;
+        return true;
+      }
+      for (let p = 1; p <= 18; p++) if (pts[p] < 0) return false;
+      return true;
+    }
+
+    function hasHigherChecker(pts, player, fromPt) {
+      if (player === WHITE) {
+        for (let p = fromPt + 1; p <= 6; p++) if (pts[p] > 0) return true;
+        return false;
+      }
+      for (let p = fromPt - 1; p >= 19; p--) if (pts[p] < 0) return true;
+      return false;
+    }
+
+    function isPointOpen(pts, player, toPt) {
+      return player === WHITE ? pts[toPt] >= -1 : pts[toPt] <= 1;
+    }
+
+    function getLegalMovesForDie(pts, bar, off, player, die) {
+      const moves = [];
+      if (bar[player] > 0) {
+        const entryPt = player === WHITE ? 25 - die : die;
+        if (isPointOpen(pts, player, entryPt)) {
+          const isHit = player === WHITE ? pts[entryPt] === -1 : pts[entryPt] === 1;
+          moves.push({ from: BAR, to: entryPt, die, isHit });
+        }
+        return moves;
+      }
+      const bearOffAllowed = canBearOff(pts, bar, player);
+      for (let p = 1; p <= 24; p++) {
+        const val = pts[p];
+        if ((player === WHITE && val > 0) || (player === RED && val < 0)) {
+          const target = player === WHITE ? p - die : p + die;
+          if (target >= 1 && target <= 24) {
+            if (isPointOpen(pts, player, target)) {
+              const isHit = player === WHITE ? pts[target] === -1 : pts[target] === 1;
+              moves.push({ from: p, to: target, die, isHit });
+            }
+          } else if (bearOffAllowed) {
+            const distToOff = player === WHITE ? p : 25 - p;
+            if (die === distToOff || (die > distToOff && !hasHigherChecker(pts, player, p))) {
+              moves.push({ from: p, to: BEAR_OFF, die, isHit: false });
+            }
+          }
+        }
+      }
+      return moves;
+    }
+
+    function getAllUniqueLegalMoves(player, remDice) {
+      const all = [];
+      Array.from(new Set(remDice)).forEach(d => {
+        getLegalMovesForDie(state.points, state.bar, state.off, player, d).forEach(m => all.push(m));
+      });
+      return all;
+    }
+
+    function applyMoveToState(pts, bar, off, player, move) {
+      if (move.from === BAR) bar[player]--;
+      else pts[move.from] -= player;
+
+      if (move.to === BEAR_OFF) {
+        off[player]++;
+      } else {
+        if (move.isHit) {
+          pts[move.to] = 0;
+          bar[-player]++;
+        }
+        pts[move.to] += player;
+      }
+    }
+
+    function calcPipCount(player) {
+      let pip = state.bar[player] * 25;
+      for (let p = 1; p <= 24; p++) {
+        const v = state.points[p];
+        if (player === WHITE && v > 0) pip += v * p;
+        if (player === RED && v < 0) pip += (-v) * (25 - p);
+      }
+      return pip;
+    }
+
+    // ---------------------------------------------------------
+    // ターン進行・サイコロ・移動・Undo・確定
+    // ---------------------------------------------------------
+    function onClickRoll() {
+      if (state.phase !== 'roll') return;
+      if (config.mode === 'cpu' && state.turn === RED) return;
+      if (!isMyOnlineTurn()) return;
+      rollDiceNow();
+    }
+
+    function rollDiceNow() {
+      const d1 = 1 + Math.floor(Math.random() * 6);
+      const d2 = 1 + Math.floor(Math.random() * 6);
+      applyRollDiceValues(d1, d2, true);
+    }
+
+    function applyRollDiceValues(d1, d2, broadcast = true) {
+      sfxDiceRoll();
+      if (broadcast && config.mode === 'online') {
+        sendNet({ type: 'roll', d1, d2 });
+      }
+      if (d1 === d2) {
+        state.dice = [d1, d1, d1, d1];
+        state.remainingDice = [d1, d1, d1, d1];
+        state.usedDiceIdx = [false, false, false, false];
+        showToast(`ゾロ目（${d1}）！4回動かせます！`, 1500);
+      } else {
+        state.dice = [d1, d2];
+        state.remainingDice = [d1, d2];
+        state.usedDiceIdx = [false, false];
+      }
+      state.history = [];
+      state.selectedSource = null;
+      beginMovePhase(true);
+    }
+
+    function beginMovePhase(animate = false) {
+      state.allLegalMoves = getAllUniqueLegalMoves(state.turn, state.remainingDice);
+
+      if (config.mode === 'cpu' && state.turn === RED) {
+        state.phase = 'cpu';
+        renderAll(animate);
+        if (state.allLegalMoves.length === 0) {
+          showToast(`${playerLabel(RED)} は動かせる手がなくパスしました`, 1600);
+          cpuTimer = setTimeout(() => endTurn(false), 1300);
+        } else {
+          cpuTimer = setTimeout(runCpuTurnStep, 700);
+        }
+        return;
+      }
+
+      state.phase = 'move';
+      if (state.bar[state.turn] > 0 && isMyOnlineTurn()) selectSource(BAR, true);
+      renderAll(animate);
+
+      if (state.allLegalMoves.length === 0) {
+        showToast(`${playerLabel(state.turn)} は合法手がないため自動パスします`, 1900);
+        if (isMyOnlineTurn()) {
+          cpuTimer = setTimeout(() => {
+            if (state.phase === 'move' && state.allLegalMoves.length === 0) endTurn(true);
+          }, 1650);
+        }
+      }
+    }
+
+    function selectSource(src, silent = false) {
+      if (state.phase !== 'move' || !isMyOnlineTurn()) return;
+      if (state.bar[state.turn] > 0 && src !== BAR) {
+        if (!silent) showToast('バーのコマを先に復帰（エンター）させてください', 1400);
+        return;
+      }
+      if (src !== BAR) {
+        const v = state.points[src];
+        if ((state.turn === WHITE && v <= 0) || (state.turn === RED && v >= 0)) return;
+      } else if (state.bar[state.turn] <= 0) return;
+
+      const moves = state.allLegalMoves.filter(m => m.from === src);
+      if (moves.length === 0) {
+        if (!silent) showToast('そのコマは現在の出目では動かせません', 1200);
+        return;
+      }
+      state.selectedSource = src;
+      state.legalMoves = moves;
+      renderAll();
+    }
+
+    function onPointClick(pt) {
+      if (state.phase !== 'move' || !isMyOnlineTurn()) return;
+      if (state.selectedSource !== null) {
+        const move = state.legalMoves.find(m => m.to === pt);
+        if (move) { executePlayerMove(move); return; }
+      }
+      if (state.selectedSource === pt && state.bar[state.turn] === 0) {
+        state.selectedSource = null; state.legalMoves = []; renderAll(); return;
+      }
+      const v = state.points[pt];
+      if ((state.turn === WHITE && v > 0) || (state.turn === RED && v < 0)) selectSource(pt);
+    }
+
+    function onBarClick(player) {
+      if (state.phase !== 'move' || player !== state.turn || !isMyOnlineTurn()) return;
+      selectSource(BAR);
+    }
+
+    function onBearOffClick(player) {
+      if (state.phase !== 'move' || player !== state.turn || !isMyOnlineTurn()) return;
+      if (state.selectedSource === null) return;
+      const move = state.legalMoves.find(m => m.to === BEAR_OFF);
+      if (move) executePlayerMove(move);
+    }
+
+    function consumeDie(dieVal) {
+      const idx = state.remainingDice.indexOf(dieVal);
+      if (idx !== -1) state.remainingDice.splice(idx, 1);
+      for (let i = 0; i < state.dice.length; i++) {
+        if (!state.usedDiceIdx[i] && state.dice[i] === dieVal) {
+          state.usedDiceIdx[i] = true; break;
+        }
+      }
+    }
+
+    function executePlayerMove(move, broadcast = true) {
+      state.history.push(cloneStateSnapshot());
+      applyMoveToState(state.points, state.bar, state.off, state.turn, move);
+      consumeDie(move.die);
+      state.selectedSource = null;
+      state.legalMoves = [];
+      state.lastMovedTo = move.to === BEAR_OFF ? null : move.to;
+
+      if (broadcast && config.mode === 'online') sendNet({ type: 'move', move });
+
+      if (move.to === BEAR_OFF) sfxBearOff();
+      else if (move.isHit) { sfxHit(); showToast('💥 ヒット！相手のコマをバーへ送りました', 1400); }
+      else sfxMove();
+
+      if (checkWin()) return;
+
+      state.allLegalMoves = getAllUniqueLegalMoves(state.turn, state.remainingDice);
+      if (state.bar[state.turn] > 0 && state.allLegalMoves.length > 0 && isMyOnlineTurn()) {
+        selectSource(BAR, true);
+      }
+      renderAll();
+
+      if (broadcast && isMyOnlineTurn()) {
+        if (state.remainingDice.length === 0) {
+          cpuTimer = setTimeout(() => {
+            if (state.phase === 'move' && state.remainingDice.length === 0) endTurn(true);
+          }, 420);
+        } else if (state.allLegalMoves.length === 0) {
+          showToast('残りの出目で動かせる手がありません', 1600);
+          cpuTimer = setTimeout(() => {
+            if (state.phase === 'move' && state.allLegalMoves.length === 0) endTurn(true);
+          }, 1250);
+        }
+      }
+    }
+
+    function applyRemoteMove(move) {
+      executePlayerMove(move, false);
+    }
+
+    function undoMove(broadcast = true) {
+      if (state.phase !== 'move' || state.history.length === 0) return;
+      if (broadcast && !isMyOnlineTurn()) return;
+      clearTimeout(cpuTimer);
+      const snap = state.history.pop();
+      state.points = snap.points;
+      state.bar = snap.bar;
+      state.off = snap.off;
+      state.remainingDice = snap.remainingDice;
+      state.usedDiceIdx = snap.usedDiceIdx;
+      state.lastMovedTo = snap.lastMovedTo;
+      state.selectedSource = null;
+      state.legalMoves = [];
+      state.allLegalMoves = getAllUniqueLegalMoves(state.turn, state.remainingDice);
+      if (broadcast && config.mode === 'online') sendNet({ type: 'undo' });
+      if (state.bar[state.turn] > 0 && isMyOnlineTurn()) selectSource(BAR, true);
+      renderAll();
+    }
+
+    function confirmTurn() {
+      if (state.phase !== 'move' || !isMyOnlineTurn()) return;
+      if (state.remainingDice.length > 0 && state.allLegalMoves.length > 0) return;
+      endTurn(true);
+    }
+
+    function endTurn(broadcast = true) {
+      clearTimeout(cpuTimer);
+      if (broadcast && config.mode === 'online') sendNet({ type: 'end_turn' });
+      state.turn = -state.turn;
+      state.dice = [];
+      state.remainingDice = [];
+      state.usedDiceIdx = [];
+      state.selectedSource = null;
+      state.legalMoves = [];
+      state.allLegalMoves = [];
+      state.history = [];
+      state.lastMovedTo = null;
+
+      if (config.mode === 'cpu' && state.turn === RED) {
+        state.phase = 'cpu';
+        renderAll();
+        cpuTimer = setTimeout(rollDiceNow, 650);
+      } else {
+        state.phase = 'roll';
+        renderAll();
+      }
+    }
+
+    function checkWin() {
+      if (state.off[WHITE] >= 15 || state.off[RED] >= 15) {
+        const winner = state.off[WHITE] >= 15 ? WHITE : RED;
+        state.phase = 'gameover';
+        sfxWin();
+        renderAll();
+        document.getElementById('result-title').textContent = `${playerLabel(winner)} の勝利！`;
+        document.getElementById('result-sub').textContent = `${playerLabel(winner)} が15枚すべてのコマをベアオフしました！`;
+        document.getElementById('rematch-btn').textContent = (config.mode === 'online' && net.role === 'guest') ? 'ホストの再戦待ち' : 'もう1戦する';
+        document.getElementById('result-modal').classList.remove('hidden');
+        return true;
+      }
+      return false;
+    }
+
+    // ---------------------------------------------------------
+    // CPU思考ロジック（やさしい / ふつう）
+    // ---------------------------------------------------------
+    function evaluateCpuMove(move) {
+      const pts = state.points.slice();
+      const bar = { [WHITE]: state.bar[WHITE], [RED]: state.bar[RED] };
+      const off = { [WHITE]: state.off[WHITE], [RED]: state.off[RED] };
+      applyMoveToState(pts, bar, off, RED, move);
+
+      let score = 0;
+      if (move.to === BEAR_OFF) score += 120;
+      if (move.isHit) score += 70;
+      if (move.from === BAR) score += 50;
+      if (move.to !== BEAR_OFF && pts[move.to] <= -2) {
+        score += 28;
+        if (move.to >= 19) score += 18;
+      }
+      let blots = 0;
+      for (let p = 1; p <= 24; p++) if (pts[p] === -1) blots++;
+      score -= blots * 12;
+      const fromNum = move.from === BAR ? 0 : move.from;
+      const toNum = move.to === BEAR_OFF ? 25 : move.to;
+      score += (toNum - fromNum) * 1.1;
+      return score;
+    }
+
+    function runCpuTurnStep() {
+      if (state.phase !== 'cpu' || state.turn !== RED) return;
+      state.allLegalMoves = getAllUniqueLegalMoves(RED, state.remainingDice);
+      if (state.remainingDice.length === 0 || state.allLegalMoves.length === 0) {
+        if (state.remainingDice.length > 0 && state.allLegalMoves.length === 0) {
+          showToast('赤（CPU）は残りの出目で動かせません', 1200);
+        }
+        cpuTimer = setTimeout(() => endTurn(false), 650);
+        return;
+      }
+      let chosen;
+      if (config.difficulty === 'easy') {
+        chosen = state.allLegalMoves[Math.floor(Math.random() * state.allLegalMoves.length)];
+      } else {
+        let bestScore = -Infinity;
+        state.allLegalMoves.forEach(m => {
+          const s = evaluateCpuMove(m) + Math.random() * 4;
+          if (s > bestScore) { bestScore = s; chosen = m; }
+        });
+      }
+      applyMoveToState(state.points, state.bar, state.off, RED, chosen);
+      consumeDie(chosen.die);
+      state.lastMovedTo = chosen.to === BEAR_OFF ? null : chosen.to;
+      if (chosen.to === BEAR_OFF) sfxBearOff();
+      else if (chosen.isHit) { sfxHit(); showToast('💥 ヒットされました！コマがバーへ送られました', 1400); }
+      else sfxMove();
+      if (checkWin()) return;
+      renderAll();
+      cpuTimer = setTimeout(runCpuTurnStep, 600);
+    }
+
+    // ---------------------------------------------------------
+    // UI描画（サイコロ・ヘッダー・盤面SVG）
+    // ---------------------------------------------------------
+    const PIP_MAP = {
+      1: ['2/2'], 2: ['1/1', '3/3'], 3: ['1/1', '2/2', '3/3'],
+      4: ['1/1', '1/3', '3/1', '3/3'], 5: ['1/1', '1/3', '2/2', '3/1', '3/3'],
+      6: ['1/1', '1/3', '2/1', '2/3', '3/1', '3/3']
+    };
+
+    function renderDieElement(el, value, isUsed = false) {
+      el.innerHTML = '';
+      el.classList.toggle('die-used', isUsed);
+      (PIP_MAP[value] || []).forEach(a => {
+        const dot = document.createElement('span');
+        dot.className = 'die-pip';
+        dot.style.gridArea = a;
+        el.appendChild(dot);
+      });
+    }
+
+    function renderAll(animateDice = false) {
+      document.getElementById('pip-white').textContent = calcPipCount(WHITE);
+      document.getElementById('pip-red').textContent = calcPipCount(RED);
+
+      const dot = document.getElementById('turn-dot');
+      const turnText = document.getElementById('turn-text');
+      dot.className = state.turn === WHITE
+        ? 'w-3 h-3 rounded-full inline-block bg-[#f7efe0] border border-[#b9aa90]'
+        : 'w-3 h-3 rounded-full inline-block bg-[#a02229] border border-[#f29ca0]';
+
+      if (state.phase === 'opening') turnText.textContent = '先手を決定中...';
+      else if (state.phase === 'roll') {
+        turnText.textContent = isMyOnlineTurn()
+          ? `${playerLabel(state.turn)}：サイコロを振ってください`
+          : `${playerLabel(state.turn)} がサイコロを振るのを待っています...`;
+      } else if (state.phase === 'move') turnText.textContent = `${playerLabel(state.turn)} のターン`;
+      else if (state.phase === 'cpu') turnText.textContent = `${playerLabel(RED)} が思考中...`;
+      else turnText.textContent = '対局終了';
+
+      const diceCont = document.getElementById('dice-container');
+      const remBadge = document.getElementById('remaining-badge');
+      const remText = document.getElementById('remaining-text');
+      diceCont.innerHTML = '';
+      if (state.dice.length === 0) {
+        diceCont.innerHTML = `<div class="text-xs text-emerald-100/70 font-bold">${isMyOnlineTurn() ? 'サイコロを振ってください' : '相手の手番です'}</div>`;
+        remBadge.classList.add('hidden');
+      } else {
+        state.dice.forEach((d, i) => {
+          const el = document.createElement('div');
+          el.className = `die-face ${state.turn === RED ? 'die-dark' : ''}`;
+          renderDieElement(el, d, state.usedDiceIdx[i]);
+          if (animateDice) el.classList.add('rolling');
+          diceCont.appendChild(el);
+        });
+        remBadge.classList.remove('hidden');
+        remText.textContent = state.remainingDice.length > 0 ? state.remainingDice.join(', ') : 'なし';
+      }
+
+      const rollBtn = document.getElementById('roll-btn');
+      const undoBtn = document.getElementById('undo-btn');
+      const hUndoBtn = document.getElementById('header-undo-btn');
+      const confirmBtn = document.getElementById('confirm-btn');
+
+      const undoDisabled = state.phase !== 'move' || state.history.length === 0 || !isMyOnlineTurn();
+      rollBtn.disabled = state.phase !== 'roll' || !isMyOnlineTurn();
+      undoBtn.disabled = undoDisabled;
+      if (hUndoBtn) hUndoBtn.disabled = undoDisabled;
+
+      const canConfirm = state.phase === 'move' && isMyOnlineTurn() && (state.remainingDice.length === 0 || state.allLegalMoves.length === 0) && state.history.length > 0;
+      confirmBtn.classList.toggle('hidden', !canConfirm);
+      confirmBtn.disabled = !canConfirm;
+
+      renderBoardSVG();
+    }
+
+    const SVG_NS = 'http://www.w3.org/2000/svg';
+    function svgEl(tag, attrs = {}) {
+      const el = document.createElementNS(SVG_NS, tag);
+      for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+      return el;
+    }
+
+    const PAD = 18, BOARD_Y = 22, BOARD_H = 556, PT_W = 60, HALF_W = PT_W * 6;
+    const LEFT_X = PAD, BAR_X = LEFT_X + HALF_W, BAR_W = 54, RIGHT_X = BAR_X + BAR_W;
+    const OFF_X = RIGHT_X + HALF_W + 14, OFF_W = 94, TRI_H = 226;
+
+    function getPointGeometry(pt) {
+      if (pt >= 13 && pt <= 18) return { x: LEFT_X + (pt - 13) * PT_W, top: true };
+      if (pt >= 19 && pt <= 24) return { x: RIGHT_X + (pt - 19) * PT_W, top: true };
+      if (pt >= 7 && pt <= 12) return { x: LEFT_X + (12 - pt) * PT_W, top: false };
+      return { x: RIGHT_X + (6 - pt) * PT_W, top: false };
+    }
+
+    function drawChecker(parent, cx, cy, r, player, isSelected, badgeText = null) {
+      const g = svgEl('g', { style: 'pointer-events:none;' });
+      const fill = player === WHITE ? 'url(#gradWhite)' : 'url(#gradRed)';
+      const stroke = isSelected ? '#fde047' : (player === WHITE ? '#b8a98d' : '#f08b90');
+      g.appendChild(svgEl('circle', { cx: cx + 1.5, cy: cy + 3, r, fill: 'rgba(0,0,0,0.42)' }));
+      g.appendChild(svgEl('circle', { cx, cy, r, fill, stroke, 'stroke-width': isSelected ? 3.5 : 2 }));
+      g.appendChild(svgEl('circle', {
+        cx, cy, r: r * 0.72, fill: 'none',
+        stroke: player === WHITE ? 'rgba(120,95,60,0.35)' : 'rgba(255,200,200,0.28)', 'stroke-width': 1.6
+      }));
+      if (badgeText !== null) {
+        const txt = svgEl('text', {
+          x: cx, y: cy + 5, 'text-anchor': 'middle', 'font-size': '15', 'font-weight': '900',
+          fill: player === WHITE ? '#2c180c' : '#fff8ec'
+        });
+        txt.textContent = badgeText;
+        g.appendChild(txt);
+      }
+      parent.appendChild(g);
+    }
+
+    function renderBoardSVG() {
+      const svg = document.getElementById('board-svg');
+      svg.innerHTML = '';
+
+      const defs = svgEl('defs');
+      const gradW = svgEl('radialGradient', { id: 'gradWhite', cx: '35%', cy: '30%', r: '70%' });
+      gradW.appendChild(svgEl('stop', { offset: '0%', 'stop-color': '#fffdf9' }));
+      gradW.appendChild(svgEl('stop', { offset: '70%', 'stop-color': '#ece1cc' }));
+      gradW.appendChild(svgEl('stop', { offset: '100%', 'stop-color': '#cbbba0' }));
+      const gradR = svgEl('radialGradient', { id: 'gradRed', cx: '35%', cy: '30%', r: '70%' });
+      gradR.appendChild(svgEl('stop', { offset: '0%', 'stop-color': '#c93c44' }));
+      gradR.appendChild(svgEl('stop', { offset: '65%', 'stop-color': '#7e1a20' }));
+      gradR.appendChild(svgEl('stop', { offset: '100%', 'stop-color': '#420b0e' }));
+      defs.appendChild(gradW); defs.appendChild(gradR);
+      svg.appendChild(defs);
+
+      svg.appendChild(svgEl('rect', { x: 0, y: 0, width: 920, height: 600, fill: '#2c170b' }));
+      svg.appendChild(svgEl('rect', { x: LEFT_X, y: BOARD_Y, width: HALF_W, height: BOARD_H, rx: 4, fill: '#153a27', stroke: '#4a2a14', 'stroke-width': 2 }));
+      svg.appendChild(svgEl('rect', { x: RIGHT_X, y: BOARD_Y, width: HALF_W, height: BOARD_H, rx: 4, fill: '#153a27', stroke: '#4a2a14', 'stroke-width': 2 }));
+      svg.appendChild(svgEl('rect', { x: BAR_X, y: BOARD_Y, width: BAR_W, height: BOARD_H, fill: '#3d2211', stroke: '#6c4223', 'stroke-width': 2 }));
+
+      const barTxt = svgEl('text', {
+        x: BAR_X + BAR_W / 2, y: BOARD_Y + BOARD_H / 2 + 5,
+        'text-anchor': 'middle', 'font-size': '11', 'font-weight': '900',
+        fill: 'rgba(246,226,122,0.55)', 'letter-spacing': '2'
+      });
+      barTxt.textContent = 'BAR';
+      svg.appendChild(barTxt);
+
+      const bearOffTarget = state.legalMoves.some(m => m.to === BEAR_OFF);
+      const offH = 266, offTopY = BOARD_Y, offBotY = BOARD_Y + BOARD_H - offH;
+
+      const rOffRect = svgEl('rect', {
+        x: OFF_X, y: offTopY, width: OFF_W, height: offH, rx: 8, fill: '#23130b',
+        stroke: (bearOffTarget && state.turn === RED) ? '#fde047' : '#7c4d2b',
+        'stroke-width': (bearOffTarget && state.turn === RED) ? 4 : 2,
+        class: (bearOffTarget && state.turn === RED) ? 'legal-glow point-hitbox' : 'point-hitbox'
+      });
+      rOffRect.addEventListener('click', () => onBearOffClick(RED));
+      svg.appendChild(rOffRect);
+      const rLabel = svgEl('text', { x: OFF_X + OFF_W / 2, y: offTopY + 20, 'text-anchor': 'middle', 'font-size': '11', 'font-weight': '900', fill: '#f2a5a9' });
+      rLabel.textContent = `赤 GOAL (${state.off[RED]})`;
+      svg.appendChild(rLabel);
+      for (let i = 0; i < state.off[RED]; i++) {
+        svg.appendChild(svgEl('rect', { x: OFF_X + 12, y: offTopY + 32 + i * 14.5, width: OFF_W - 24, height: 11, rx: 3, fill: '#9c242b', stroke: '#f08b90', 'stroke-width': 1, style: 'pointer-events:none;' }));
+      }
+
+      const wOffRect = svgEl('rect', {
+        x: OFF_X, y: offBotY, width: OFF_W, height: offH, rx: 8, fill: '#23130b',
+        stroke: (bearOffTarget && state.turn === WHITE) ? '#fde047' : '#7c4d2b',
+        'stroke-width': (bearOffTarget && state.turn === WHITE) ? 4 : 2,
+        class: (bearOffTarget && state.turn === WHITE) ? 'legal-glow point-hitbox' : 'point-hitbox'
+      });
+      wOffRect.addEventListener('click', () => onBearOffClick(WHITE));
+      svg.appendChild(wOffRect);
+      const wLabel = svgEl('text', { x: OFF_X + OFF_W / 2, y: offBotY + offH - 10, 'text-anchor': 'middle', 'font-size': '11', 'font-weight': '900', fill: '#f7efe0' });
+      wLabel.textContent = `白 GOAL (${state.off[WHITE]})`;
+      svg.appendChild(wLabel);
+      for (let i = 0; i < state.off[WHITE]; i++) {
+        svg.appendChild(svgEl('rect', { x: OFF_X + 12, y: offBotY + offH - 36 - i * 14.5, width: OFF_W - 24, height: 11, rx: 3, fill: '#efe4cf', stroke: '#b8a98d', 'stroke-width': 1, style: 'pointer-events:none;' }));
+      }
+
+      const legalTargetSet = new Set(state.legalMoves.filter(m => m.to !== BEAR_OFF).map(m => m.to));
+      const movableFromSet = new Set(state.phase === 'move' && isMyOnlineTurn() ? state.allLegalMoves.map(m => m.from) : []);
+
+      for (let pt = 1; pt <= 24; pt++) {
+        const { x, top } = getPointGeometry(pt);
+        const yBase = top ? BOARD_Y : BOARD_Y + BOARD_H;
+        const yTip = top ? BOARD_Y + TRI_H : BOARD_Y + BOARD_H - TRI_H;
+        const fillTri = pt % 2 === 0 ? '#e7d5b8' : '#6b2226';
+        const isLegalTarget = legalTargetSet.has(pt);
+        const isSelected = state.selectedSource === pt;
+        const isLast = state.lastMovedTo === pt;
+
+        svg.appendChild(svgEl('polygon', {
+          points: `${x + 2},${yBase} ${x + PT_W - 2},${yBase} ${x + PT_W / 2},${yTip}`,
+          fill: fillTri,
+          stroke: isLegalTarget ? '#fde047' : (isLast ? '#38bdf8' : 'rgba(0,0,0,0.35)'),
+          'stroke-width': isLegalTarget ? 3.5 : (isLast ? 2.5 : 1),
+          class: isLegalTarget ? 'legal-glow' : ''
+        }));
+
+        const numEl = svgEl('text', {
+          x: x + PT_W / 2, y: top ? BOARD_Y - 6 : BOARD_Y + BOARD_H + 14,
+          'text-anchor': 'middle', 'font-size': '11', 'font-weight': '700', fill: 'rgba(246,226,122,0.72)'
+        });
+        numEl.textContent = pt;
+        svg.appendChild(numEl);
+
+        const val = state.points[pt];
+        if (val !== 0) {
+          const pColor = val > 0 ? WHITE : RED;
+          const count = Math.abs(val);
+          const visibleCount = Math.min(count, 5);
+          const r = 23;
+          const spacing = count > 5 ? 40 : 44;
+          for (let i = 0; i < visibleCount; i++) {
+            const cy = top ? BOARD_Y + r + 4 + i * spacing : BOARD_Y + BOARD_H - r - 4 - i * spacing;
+            const isTopChecker = i === visibleCount - 1;
+            drawChecker(svg, x + PT_W / 2, cy, r, pColor, isSelected && isTopChecker, isTopChecker && count >= 5 ? String(count) : null);
+          }
+          if (state.phase === 'move' && pColor === state.turn && movableFromSet.has(pt) && !isSelected && state.selectedSource === null) {
+            svg.appendChild(svgEl('circle', { cx: x + PT_W / 2, cy: top ? BOARD_Y + 8 : BOARD_Y + BOARD_H - 8, r: 4.5, fill: '#f6e27a', stroke: '#2a1509', 'stroke-width': 1, style: 'pointer-events:none;' }));
+          }
+        }
+
+        if (isLegalTarget) {
+          svg.appendChild(svgEl('circle', {
+            cx: x + PT_W / 2, cy: top ? BOARD_Y + TRI_H - 22 : BOARD_Y + BOARD_H - TRI_H + 22,
+            r: 9, fill: '#fde047', stroke: '#2a1509', 'stroke-width': 2, class: 'legal-glow', style: 'pointer-events:none;'
+          }));
+        }
+
+        const hitRect = svgEl('rect', {
+          x, y: top ? BOARD_Y : BOARD_Y + BOARD_H / 2 + 12,
+          width: PT_W, height: BOARD_H / 2 - 12, fill: 'transparent', class: 'point-hitbox'
+        });
+        hitRect.addEventListener('click', () => onPointClick(pt));
+        svg.appendChild(hitRect);
+      }
+
+      const drawBarCheckers = (player, baseY, dir) => {
+        const count = state.bar[player];
+        if (count <= 0) return;
+        const vis = Math.min(count, 4);
+        for (let i = 0; i < vis; i++) {
+          const isTop = i === vis - 1;
+          drawChecker(svg, BAR_X + BAR_W / 2, baseY + dir * i * 32, 21, player, state.selectedSource === BAR && state.turn === player && isTop, isTop && count > 1 ? String(count) : null);
+        }
+        const hit = svgEl('rect', {
+          x: BAR_X, y: player === WHITE ? BOARD_Y + 40 : BOARD_Y + BOARD_H - 200,
+          width: BAR_W, height: 160, fill: 'transparent', class: 'point-hitbox'
+        });
+        hit.addEventListener('click', () => onBarClick(player));
+        svg.appendChild(hit);
+      };
+      drawBarCheckers(WHITE, BOARD_Y + 80, 1);
+      drawBarCheckers(RED, BOARD_Y + BOARD_H - 80, -1);
+    }
+
+    updateHomeUI();
+    updateSoundButtons();
+  </script>
+  <script id="disconnect-cpu-takeover">
+    (function () {
+      'use strict';
+
+      let cpuTakeoverActive = false;
+      let cpuTakeoverColor = null;
+      let takeoverTimer = null;
+
+      // ハートビート監視用（ping/pongで無応答を確実に検知）
+      let lastPongAt = 0;
+      let pingInterval = null;
+      let heartbeatBound = false;
+
+      function ensureBanner() {
+        let banner = document.getElementById('cpu-takeover-banner');
+        if (!banner) {
+          banner = document.createElement('div');
+          banner.id = 'cpu-takeover-banner';
+          banner.className = 'hidden fixed top-3 left-1/2 -translate-x-1/2 z-[60] px-4 py-2 rounded-full bg-rose-950/95 border border-rose-400/80 text-rose-100 text-xs sm:text-sm font-black shadow-2xl whitespace-nowrap';
+          document.body.appendChild(banner);
+        }
+        return banner;
+      }
+
+      function showTakeoverBanner(text) {
+        const banner = ensureBanner();
+        banner.textContent = text;
+        banner.classList.remove('hidden');
+      }
+
+      function hideTakeoverBanner() {
+        const banner = document.getElementById('cpu-takeover-banner');
+        if (banner) banner.classList.add('hidden');
+      }
+
+      function isGameScreenActive() {
+        const gameScreen = document.getElementById('game-screen');
+        return Boolean(gameScreen && !gameScreen.classList.contains('hidden') && state.phase !== 'gameover');
+      }
+
+      function stopHeartbeat() {
+        if (pingInterval) {
+          clearInterval(pingInterval);
+          pingInterval = null;
+        }
+        heartbeatBound = false;
+      }
+
+      function startHeartbeat() {
+        stopHeartbeat();
+        heartbeatBound = true;
+        lastPongAt = Date.now();
+
+        pingInterval = setInterval(() => {
+          if (cpuTakeoverActive) {
+            stopHeartbeat();
+            return;
+          }
+          if (typeof net === 'undefined' || !net.connected || !net.conn) {
+            return;
+          }
+
+          // 2秒ごとにping送信
+          try {
+            if (net.conn.open) {
+              net.conn.send({ type: '__hb_ping', t: Date.now() });
+            }
+          } catch (_) {}
+
+          // 対局中に6秒以上pongが返ってこなければ切断と判定
+          if (isGameScreenActive() && Date.now() - lastPongAt > 6000) {
+            activateCpuTakeover(net.peerName);
+          }
+        }, 2000);
+      }
+
+      function evalMoveForColor(move, color) {
+        const pts = state.points.slice();
+        const bar = { [WHITE]: state.bar[WHITE], [RED]: state.bar[RED] };
+        const off = { [WHITE]: state.off[WHITE], [RED]: state.off[RED] };
+        applyMoveToState(pts, bar, off, color, move);
+
+        let score = 0;
+        if (move.to === BEAR_OFF) score += 120;
+        if (move.isHit) score += 70;
+        if (move.from === BAR) score += 50;
+        if (move.to !== BEAR_OFF) {
+          if (color === WHITE && pts[move.to] >= 2) {
+            score += 28;
+            if (move.to <= 6) score += 18;
+          } else if (color === RED && pts[move.to] <= -2) {
+            score += 28;
+            if (move.to >= 19) score += 18;
+          }
+        }
+        let blots = 0;
+        for (let p = 1; p <= 24; p++) {
+          if (color === WHITE && pts[p] === 1) blots++;
+          if (color === RED && pts[p] === -1) blots++;
+        }
+        score -= blots * 12;
+        const fromNum = move.from === BAR ? (color === WHITE ? 25 : 0) : move.from;
+        const toNum = move.to === BEAR_OFF ? (color === WHITE ? 0 : 25) : move.to;
+        score += color === WHITE ? (fromNum - toNum) * 1.1 : (toNum - fromNum) * 1.1;
+        return score;
+      }
+
+      function stepTakeoverCpu() {
+        clearTimeout(takeoverTimer);
+        if (!cpuTakeoverActive || !isGameScreenActive()) return;
+        if (state.turn !== cpuTakeoverColor) return;
+
+        if (state.phase === 'roll') {
+          rollDiceNow();
+          takeoverTimer = setTimeout(stepTakeoverCpu, 750);
+          return;
+        }
+
+        if (state.phase === 'move') {
+          state.allLegalMoves = getAllUniqueLegalMoves(cpuTakeoverColor, state.remainingDice);
+          if (state.remainingDice.length === 0 || state.allLegalMoves.length === 0) {
+            if (state.remainingDice.length > 0 && state.allLegalMoves.length === 0) {
+              showToast('CPU（代行）は動かせる手がなくパスしました', 1400);
+            }
+            takeoverTimer = setTimeout(() => endTurn(false), 650);
+            return;
+          }
+
+          let chosen = state.allLegalMoves[0];
+          let bestScore = -Infinity;
+          state.allLegalMoves.forEach(m => {
+            const s = evalMoveForColor(m, cpuTakeoverColor) + Math.random() * 4;
+            if (s > bestScore) { bestScore = s; chosen = m; }
+          });
+
+          state.history.push(cloneStateSnapshot());
+          applyMoveToState(state.points, state.bar, state.off, cpuTakeoverColor, chosen);
+          consumeDie(chosen.die);
+          state.selectedSource = null;
+          state.legalMoves = [];
+          state.lastMovedTo = chosen.to === BEAR_OFF ? null : chosen.to;
+
+          if (chosen.to === BEAR_OFF) sfxBearOff();
+          else if (chosen.isHit) { sfxHit(); showToast('💥 CPU（代行）がヒットしました！', 1400); }
+          else sfxMove();
+
+          if (checkWin()) return;
+          renderAll();
+          takeoverTimer = setTimeout(stepTakeoverCpu, 650);
+        }
+      }
+
+      function activateCpuTakeover(disconnectedName) {
+        if (cpuTakeoverActive) return;
+        if (!isGameScreenActive()) return;
+
+        stopHeartbeat();
+        const targetColor = -net.myColor;
+        const labelName = disconnectedName || net.peerName || '相手';
+        cpuTakeoverActive = true;
+        cpuTakeoverColor = targetColor;
+        config.mode = 'local';
+
+        const colorText = targetColor === WHITE ? '白' : '赤';
+        showToast(`⚠️ ${labelName}さんが切断しました。CPUが代わりにプレイします`, 2800);
+        showTakeoverBanner(`🤖 ${labelName}さんが切断 → CPUが${colorText}を代行中`);
+
+        if (typeof renderAll === 'function') renderAll();
+        if (state.turn === cpuTakeoverColor) {
+          takeoverTimer = setTimeout(stepTakeoverCpu, 900);
+        }
+      }
+
+      // タブを閉じる・リロードした時は即座にbyeを送って相手に伝える
+      window.addEventListener('pagehide', () => {
+        if (typeof net !== 'undefined' && net.conn && net.conn.open) {
+          try { net.conn.send({ type: 'bye' }); } catch (_) {}
+        }
+      });
+
+      // ターン終了後に代行CPUの番が来たら自動で動かす
+      const origEndTurn = window.endTurn;
+      if (typeof origEndTurn === 'function') {
+        window.endTurn = function () {
+          const res = origEndTurn.apply(this, arguments);
+          if (cpuTakeoverActive && state.turn === cpuTakeoverColor && state.phase !== 'gameover') {
+            takeoverTimer = setTimeout(stepTakeoverCpu, 650);
+          }
+          return res;
+        };
+      }
+
+      // ホームへ戻る時は代行状態・通知バナー・ハートビートを解除
+      const origGoHome = window.goHome;
+      if (typeof origGoHome === 'function') {
+        window.goHome = function () {
+          clearTimeout(takeoverTimer);
+          stopHeartbeat();
+          cpuTakeoverActive = false;
+          cpuTakeoverColor = null;
+          hideTakeoverBanner();
+          return origGoHome.apply(this, arguments);
+        };
+      }
+
+      // ハートビート応答 & bye受信
+      const origHandleNetMessage = window.handleNetMessage;
+      if (typeof origHandleNetMessage === 'function') {
+        window.handleNetMessage = function (data) {
+          if (data && data.type === '__hb_ping') {
+            lastPongAt = Date.now();
+            try {
+              if (typeof net !== 'undefined' && net.conn && net.conn.open) {
+                net.conn.send({ type: '__hb_pong', t: data.t });
+              }
+            } catch (_) {}
+            return;
+          }
+          if (data && data.type === '__hb_pong') {
+            lastPongAt = Date.now();
+            return;
+          }
+          if (data && data.type === 'bye') {
+            if (isGameScreenActive()) {
+              activateCpuTakeover(net.peerName);
+              return;
+            }
+          }
+          // どんな通信データでも届いたら生存確認として更新
+          lastPongAt = Date.now();
+          return origHandleNetMessage.apply(this, arguments);
+        };
+      }
+
+      // close / error / ICE切断のすべてを検知 + ハートビート開始
+      function bindDisconnectWatch(conn) {
+        if (!conn || conn.__cpuWatchBound) return;
+        conn.__cpuWatchBound = true;
+        const cachedName = net.peerName;
+        const trigger = () => {
+          if (isGameScreenActive()) {
+            activateCpuTakeover(net.peerName || cachedName);
+          }
+        };
+        if (typeof conn.on === 'function') {
+          conn.on('open', () => startHeartbeat());
+          conn.on('close', trigger);
+          conn.on('error', trigger);
+        }
+        if (conn.open && !heartbeatBound) {
+          startHeartbeat();
+        }
+        const pc = conn.peerConnection;
+        if (pc && typeof pc.addEventListener === 'function') {
+          pc.addEventListener('iceconnectionstatechange', () => {
+            const st = pc.iceConnectionState;
+            if (st === 'disconnected' || st === 'failed' || st === 'closed') {
+              trigger();
+            }
+          });
+        }
+      }
+
+      const origSetupConnHandlers = window.setupConnHandlers;
+      if (typeof origSetupConnHandlers === 'function') {
+        window.setupConnHandlers = function (conn) {
+          const res = origSetupConnHandlers.apply(this, arguments);
+          bindDisconnectWatch(conn);
+          return res;
+        };
+      }
+
+      // すでに存在する接続も念のため定期監視
+      setInterval(() => {
+        if (typeof net !== 'undefined' && net.conn) {
+          bindDisconnectWatch(net.conn);
+          if (net.conn.open && !heartbeatBound && !cpuTakeoverActive) {
+            startHeartbeat();
+          }
+        }
+      }, 1000);
+    })();
+  </script>
+</body>
+</html>
